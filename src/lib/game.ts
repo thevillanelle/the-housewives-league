@@ -224,7 +224,8 @@ export type VoteCategory =
   | 'mvp' | 'best_confessional' | 'best_read' | 'best_moment' | 'drama_impact'
   | 'best_confrontation_winner' | 'best_confrontation_loser';
 
-export type VotePicks = Partial<Record<VoteCategory, string>>;
+/** The women picked in each category. Only Best Moment takes more than one. */
+export type VotePicks = Partial<Record<VoteCategory, string[]>>;
 
 export interface OpenEpisode {
   id: number;
@@ -271,14 +272,15 @@ export async function fetchMyVotes(episodeIds: number[]): Promise<Map<number, Vo
   if (error) throw error;
   for (const row of data ?? []) {
     const picks = byEpisode.get(row.episode_id) ?? {};
-    picks[row.category as VoteCategory] = housewifeSlugById!.get(row.housewife_id);
+    const slug = housewifeSlugById!.get(row.housewife_id);
+    if (slug) (picks[row.category as VoteCategory] ??= []).push(slug);
     byEpisode.set(row.episode_id, picks);
   }
   return byEpisode;
 }
 
-/** Saves picks for one episode. A null pick clears that category. */
-export async function castVotes(episodeId: number, picks: Partial<Record<VoteCategory, string | null>>): Promise<void> {
+/** Saves picks for one episode. An empty list clears that category. */
+export async function castVotes(episodeId: number, picks: VotePicks): Promise<void> {
   await call('cast_votes', { p_episode_id: episodeId, p_picks: picks });
 }
 

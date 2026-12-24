@@ -20,7 +20,8 @@ await rows(`UPDATE episodes SET air_date = CASE id
   ELSE air_date - 1000 END`);
 
 const vote = (who, episode, picks) =>
-  as(who, 'SELECT cast_votes($1, $2)', [episode.id, JSON.stringify(picks)]);
+  as(who, 'SELECT cast_votes($1, $2)', [episode.id, JSON.stringify(
+    Object.fromEntries(Object.entries(picks).map(([category, slugs]) => [category, [slugs].flat()])))]);
 const [{ create_league: league }] = await as(1, "SELECT create_league('Test', 'Team 1', 2)");
 const [{ slug: code }] = await rows('SELECT slug FROM leagues');
 await as(2, "SELECT join_league($1, 'Team 2')", [code]);
@@ -47,6 +48,12 @@ test('bad votes are refused', async () => {
     vote(1, open, { best_confrontation_winner: a.slug, best_confrontation_loser: a.slug }), /two different women/);
 });
 
+test('only Best Moment takes several women, up to 4', async () => {
+  await assert.rejects(vote(1, open, { mvp: [a.slug, b.slug] }), /too many picks/);
+  const five = (await rows('SELECT slug FROM housewives LIMIT 5')).map(h => h.slug);
+  await assert.rejects(vote(1, open, { best_moment: five }), /too many picks/);
+});
+
 test('nobody can write votes, scores or point values directly', async () => {
   await vote(1, open, { mvp: a.slug });
   await assert.rejects(as(1, 'DELETE FROM votes'), /permission denied/);
@@ -70,7 +77,10 @@ test('votes are counted once, when voting closes, with the rule book points', as
     best_confrontation_winner: a.slug, best_confrontation_loser: d.slug,
   });
   await vote(2, open, { best_confessional: b.slug });
-  await vote(1, open, { best_read: null });
+  await vote(1, open, { best_moment: [a.slug, b.slug, c.slug] }); // a group scene
+  await vote(2, open, { best_moment: [a.slug, b.slug] });
+  await vote(3, open, { best_moment: b.slug });
+  await vote(1, open, { best_read: [] });
 
   await as(1, 'SELECT score_closed_episodes()');
   assert.equal((await rows('SELECT * FROM fantasy_scores')).length, 0, 'nothing is awarded while voting is open');
@@ -86,6 +96,7 @@ test('votes are counted once, when voting closes, with the rule book points', as
     `${a.slug} mvp_1st 10`,
     `${b.slug} mvp_2nd 5`, `${c.slug} mvp_2nd 5`,               // tied for second
     `${a.slug} best_confessional 5`, `${b.slug} best_confessional 5`, // tied for first
+    `${a.slug} best_moment 5`, `${b.slug} best_moment 5`,       // both named by more than half
     `${a.slug} best_confrontation_winner 5`,
     `${d.slug} best_confrontation_loser 1`,
     `${a.slug} fan_momentum 3`,                                 // 7 of 9 votes
@@ -93,6 +104,6 @@ test('votes are counted once, when voting closes, with the rule book points', as
 });
 
 test('points go to whoever owned her when it aired, not to who has her now', async () => {
-  assert.deepEqual(await standings(1), { 'Team 1': 23, 'Team 2': 0 });
+  assert.deepEqual(await standings(1), { 'Team 1': 28, 'Team 2': 0 });
   assert.deepEqual(await standings(5), {}, 'people outside the league see nothing');
 });
