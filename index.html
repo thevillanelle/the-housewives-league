@@ -679,6 +679,11 @@ html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);font-famil
 .league-active{padding:16px 18px}
 .la-eyebrow{font-family:'Space Mono',monospace;font-size:7px;letter-spacing:3px;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
 .la-name{font-family:'Playfair Display',serif;font-size:16px;font-weight:600;color:var(--text);margin-bottom:12px}
+.la-code{font-size:10px;color:var(--muted);margin-bottom:12px;overflow-wrap:anywhere}
+.la-actions{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:12px}
+.la-actions button,.auth-link{background:none;border:none;padding:6px 0;color:var(--muted);font-size:11px;font-family:'Inter',sans-serif;text-decoration:underline;cursor:pointer}
+.la-actions button:hover,.auth-link:hover{color:var(--text)}
+.la-form{margin-top:14px}
 .la-standings-label{font-family:'Space Mono',monospace;font-size:7px;letter-spacing:2px;text-transform:uppercase;color:var(--muted);margin-bottom:8px}
 .league-item{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border)}
 .li-rank{font-family:'Space Mono',monospace;font-size:10px;font-weight:700;color:var(--muted);width:20px}
@@ -1322,21 +1327,22 @@ button.ticker-news:hover{opacity:1;color:#fff}
     <div class="auth-logo">THL <em>·</em></div>
     <div class="auth-eyebrow">The Housewives League</div>
     <div class="auth-title">Sign In to <em>Compete</em></div>
-    <div class="auth-tabs">
+    <div class="auth-tabs" id="auth-tabs">
       <button class="auth-tab active" id="auth-tab-signin">Sign In</button>
       <button class="auth-tab" id="auth-tab-signup">Create Account</button>
     </div>
     <div class="auth-form">
-      <div class="auth-field">
-        <label class="auth-label">Email</label>
+      <div class="auth-field" id="auth-email-field">
+        <label class="auth-label" for="auth-email">Email</label>
         <input class="auth-input" id="auth-email" type="email" placeholder="your@email.com" autocomplete="email">
       </div>
-      <div class="auth-field">
-        <label class="auth-label">Password</label>
+      <div class="auth-field" id="auth-password-field">
+        <label class="auth-label" for="auth-password" id="auth-password-label">Password</label>
         <input class="auth-input" id="auth-password" type="password" placeholder="••••••••" autocomplete="current-password">
       </div>
       <div class="auth-error" id="auth-error" style="display:none"></div>
       <button class="auth-submit-btn" id="auth-submit">Sign In</button>
+      <button class="auth-link" id="auth-forgot">Forgot your password?</button>
     </div>
     <div class="auth-footer">Your roster, your rules. Season 1 is live.</div>
   </div>
