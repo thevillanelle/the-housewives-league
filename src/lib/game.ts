@@ -5,36 +5,19 @@ import { getCurrentUser } from '../auth';
 // Presentation content (name/tier/tagline/colors) stays in src/data/*.ts,
 // keyed by string slug. Only game mechanics need the numeric DB row id.
 
-let housewifeIdBySlug: Map<string, number> | null = null;
 let housewifeSlugById: Map<number, string> | null = null;
 
-async function ensureHousewifeMaps() {
-  if (housewifeIdBySlug) return;
+async function ensureHousewifeMap() {
+  if (housewifeSlugById) return;
   const { data, error } = await supabase!.from('housewives').select('id, slug');
   if (error) throw error;
-  housewifeIdBySlug = new Map((data ?? []).map(r => [r.slug, r.id]));
   housewifeSlugById = new Map((data ?? []).map(r => [r.id, r.slug]));
-}
-
-async function housewifeIdFor(slug: string): Promise<number> {
-  await ensureHousewifeMaps();
-  const id = housewifeIdBySlug!.get(slug);
-  if (id === undefined) throw new Error(`Unknown housewife slug: ${slug}`);
-  return id;
 }
 
 function requireUser() {
   const user = getCurrentUser();
   if (!user) throw new Error('You must be signed in to do that.');
   return user;
-}
-
-function slugify(name: string): string {
-  return name.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') || 'league';
-}
-
-function randomSuffix(): string {
-  return Math.random().toString(36).slice(2, 6);
 }
 
 // ── Team / League ────────────────────────────────────────────────────────
@@ -72,71 +55,47 @@ export async function getMyTeam(): Promise<MyTeam | null> {
   };
 }
 
-export async function createLeague(leagueName: string, teamName: string, maxTeams: number): Promise<MyTeam> {
-  const user = requireUser();
-  const slug = `${slugify(leagueName)}-${randomSuffix()}`;
-
-  const { data: league, error: leagueError } = await supabase!
-    .from('leagues')
-    // is_public gates the leagues SELECT RLS policy — anyone with the invite code
-    // needs to be able to look the league up by slug to join it, not just the commissioner.
-    .insert({ name: leagueName, slug, commissioner_id: user.id, max_teams: maxTeams, roster_size: 10, is_public: true })
-    .select()
-    .single();
-  if (leagueError) throw leagueError;
-
-  const { data: team, error: teamError } = await supabase!
-    .from('fantasy_teams')
-    .insert({ league_id: league.id, user_id: user.id, name: teamName })
-    .select()
-    .single();
-  if (teamError) throw teamError;
-
-  return {
-    teamId: team.id,
-    teamName: team.name,
-    leagueId: league.id,
-    leagueName: league.name,
-    leagueSlug: league.slug,
-    rosterSize: league.roster_size,
-    maxTeams: league.max_teams,
-  };
+/** Runs a database function. Its error messages are written for managers, so they are shown as they are. */
+async function call<T = void>(name: string, args: Record<string, unknown>): Promise<T> {
+  requireUser();
+  const { data, error } = await supabase!.rpc(name, args);
+  if (error) throw new Error(error.message);
+  return data as T;
 }
 
-export async function joinLeague(code: string, teamName: string): Promise<MyTeam> {
-  const user = requireUser();
-  const { data: league, error: leagueError } = await supabase!
-    .from('leagues')
-    .select('id, name, slug, roster_size, max_teams')
-    .eq('slug', code.trim())
-    .maybeSingle();
-  if (leagueError) throw leagueError;
-  if (!league) throw new Error('No league found with that code.');
-
-  const { count, error: countError } = await supabase!
-    .from('fantasy_teams')
-    .select('id', { count: 'exact', head: true })
-    .eq('league_id', league.id);
-  if (countError) throw countError;
-  if ((count ?? 0) >= league.max_teams) throw new Error('That league is already full.');
-
-  const { data: team, error: teamError } = await supabase!
-    .from('fantasy_teams')
-    .insert({ league_id: league.id, user_id: user.id, name: teamName })
-    .select()
-    .single();
-  if (teamError) throw teamError;
-
-  return {
-    teamId: team.id,
-    teamName: team.name,
-    leagueId: league.id,
-    leagueName: league.name,
-    leagueSlug: league.slug,
-    rosterSize: league.roster_size,
-    maxTeams: league.max_teams,
-  };
+export async function createLeague(leagueName: string, teamName: string, maxTeams: number): Promise<void> {
+  await call('create_league', { p_name: leagueName, p_team_name: teamName, p_max_teams: maxTeams });
 }
+
+export async function joinLeague(code: string, teamName: string): Promise<void> {
+  await call('join_league', { p_code: code, p_team_name: teamName });
+}
+
+// ── Draft ────────────────────────────────────────────────────────────────
+
+export interface DraftState {
+  status: 'pending' | 'drafting' | 'active' | 'complete';
+  isCommissioner: boolean;
+  maxTeams: number;
+  rosterSize: number;
+  onTheClock: string | null; // team id
+  teams: { id: string; name: string }[]; // in draft order once the draft starts
+  picks: { number: number; teamId: string; slug: string; auto: boolean }[];
+  owners: Record<string, string>; // Housewife slug -> team id, for the whole league
+}
+
+export async function fetchDraft(leagueId: string): Promise<DraftState> {
+  const state = await call<DraftState | null>('draft_state', { p_league_id: leagueId });
+  if (!state) throw new Error('You are not in that league.');
+  return state;
+}
+
+export const startDraft = (leagueId: string) => call('start_draft', { p_league_id: leagueId });
+export const draftPick = (leagueId: string, slug: string) => call('draft_pick', { p_league_id: leagueId, p_slug: slug });
+export const autoPick = (leagueId: string, pickNumber: number) =>
+  call('auto_pick', { p_league_id: leagueId, p_pick_number: pickNumber });
+export const addFreeAgent = (teamId: string, slug: string) => call('add_free_agent', { p_team_id: teamId, p_slug: slug });
+export const dropHousewife = (teamId: string, slug: string) => call('drop_housewife', { p_team_id: teamId, p_slug: slug });
 
 export interface StandingsRow {
   teamId: string;
@@ -150,27 +109,6 @@ export async function fetchStandings(leagueId: string): Promise<StandingsRow[]> 
   return (data ?? []).map((row: any) => ({ teamId: row.team_id, name: row.name, points: Number(row.points) }));
 }
 
-// ── Roster ───────────────────────────────────────────────────────────────
-
-export async function fetchRoster(teamId: string): Promise<string[]> {
-  await ensureHousewifeMaps();
-  const { data, error } = await supabase!.from('roster_slots').select('housewife_id').eq('team_id', teamId);
-  if (error) throw error;
-  return (data ?? []).map(r => housewifeSlugById!.get(r.housewife_id)).filter((s): s is string => !!s);
-}
-
-export async function draftHousewife(teamId: string, slug: string): Promise<void> {
-  const housewifeId = await housewifeIdFor(slug);
-  const { error } = await supabase!.from('roster_slots').insert({ team_id: teamId, housewife_id: housewifeId, acquired_via: 'draft' });
-  if (error) throw error;
-}
-
-export async function dropHousewife(teamId: string, slug: string): Promise<void> {
-  const housewifeId = await housewifeIdFor(slug);
-  const { error } = await supabase!.from('roster_slots').delete().eq('team_id', teamId).eq('housewife_id', housewifeId);
-  if (error) throw error;
-}
-
 // ── Opponents / Trades ───────────────────────────────────────────────────
 
 export interface OpponentTeam {
@@ -180,7 +118,7 @@ export interface OpponentTeam {
 }
 
 export async function fetchOpponentTeams(leagueId: string, excludeTeamId: string): Promise<OpponentTeam[]> {
-  await ensureHousewifeMaps();
+  await ensureHousewifeMap();
   const { data: teams, error: teamsError } = await supabase!
     .from('fantasy_teams')
     .select('id, name')
@@ -215,26 +153,11 @@ export interface PendingTrade {
   createdAt: string;
 }
 
-export async function proposeTrade(
-  leagueId: string,
-  fromTeamId: string,
-  toTeamId: string,
-  offeredSlug: string,
-  requestedSlug: string
-): Promise<void> {
-  const [offeredId, requestedId] = await Promise.all([housewifeIdFor(offeredSlug), housewifeIdFor(requestedSlug)]);
-  const { error } = await supabase!.from('trade_offers').insert({
-    league_id: leagueId,
-    from_team_id: fromTeamId,
-    to_team_id: toTeamId,
-    offered_housewife_id: offeredId,
-    requested_housewife_id: requestedId,
-  });
-  if (error) throw error;
-}
+export const proposeTrade = (fromTeamId: string, toTeamId: string, offeredSlug: string, requestedSlug: string) =>
+  call('propose_trade', { p_from_team: fromTeamId, p_to_team: toTeamId, p_offered: offeredSlug, p_requested: requestedSlug });
 
 export async function fetchPendingTrades(teamId: string): Promise<PendingTrade[]> {
-  await ensureHousewifeMaps();
+  await ensureHousewifeMap();
   const { data, error } = await supabase!
     .from('trade_offers')
     .select('id, from_team_id, offered_housewife_id, requested_housewife_id, created_at, fantasy_teams!trade_offers_from_team_id_fkey(name)')
@@ -253,10 +176,8 @@ export async function fetchPendingTrades(teamId: string): Promise<PendingTrade[]
   }));
 }
 
-export async function respondToTrade(tradeId: string, accept: boolean): Promise<void> {
-  const { error } = await supabase!.rpc(accept ? 'accept_trade' : 'reject_trade', { trade_id: tradeId });
-  if (error) throw error;
-}
+export const respondToTrade = (tradeId: string, accept: boolean) =>
+  call(accept ? 'accept_trade' : 'reject_trade', { trade_id: tradeId });
 
 export interface TradeHistoryEntry {
   id: string;
@@ -268,7 +189,7 @@ export interface TradeHistoryEntry {
 }
 
 export async function fetchTeamTradeHistory(teamId: string): Promise<TradeHistoryEntry[]> {
-  await ensureHousewifeMaps();
+  await ensureHousewifeMap();
   const { data, error } = await supabase!
     .from('trade_offers')
     .select(`
@@ -343,7 +264,7 @@ export async function fetchScoringRules(): Promise<Map<string, number>> {
 /** My saved picks, by episode id. */
 export async function fetchMyVotes(episodeIds: number[]): Promise<Map<number, VotePicks>> {
   const user = requireUser();
-  await ensureHousewifeMaps();
+  await ensureHousewifeMap();
   const byEpisode = new Map<number, VotePicks>();
   if (!episodeIds.length) return byEpisode;
   const { data, error } = await supabase!
@@ -360,16 +281,14 @@ export async function fetchMyVotes(episodeIds: number[]): Promise<Map<number, Vo
 
 /** Saves picks for one episode. An empty list clears that category. */
 export async function castVotes(episodeId: number, picks: VotePicks): Promise<void> {
-  requireUser();
-  const { error } = await supabase!.rpc('cast_votes', { p_episode_id: episodeId, p_picks: picks });
-  if (error) throw new Error(error.message);
+  await call('cast_votes', { p_episode_id: episodeId, p_picks: picks });
 }
 
 export interface HousewifePoints { slug: string; points: number }
 
 /** Points each woman has earned for this team, while she was on its roster. */
 export async function fetchTeamLeaders(teamId: string): Promise<HousewifePoints[]> {
-  await ensureHousewifeMaps();
+  await ensureHousewifeMap();
   const { data, error } = await supabase!.rpc('team_scores', { p_team_id: teamId });
   if (error) throw error;
   const totals = new Map<string, number>();
@@ -393,7 +312,7 @@ export interface EpisodeResult {
 
 /** The most recent episodes that were voted on, with every award given. */
 export async function fetchEpisodeResults(limit = 12): Promise<EpisodeResult[]> {
-  await ensureHousewifeMaps();
+  await ensureHousewifeMap();
   const { data, error } = await supabase!
     .from('episodes')
     .select(`

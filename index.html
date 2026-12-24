@@ -608,6 +608,20 @@ html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);font-famil
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%237a5c68'/%3E%3C/svg%3E");
   background-repeat:no-repeat;background-position:right 10px center
 }
+.draft-room{padding:14px 18px;border-bottom:1px solid var(--border)}
+.dr-title{font-family:'Playfair Display',serif;font-size:16px;font-weight:600;color:var(--text)}
+.dr-title.mine{color:var(--gold)}
+.dr-sub{font-size:11px;color:var(--muted);line-height:1.5;margin-top:4px}
+.dr-order{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.dr-team{border:1px solid var(--border2);border-radius:14px;padding:4px 10px;font-size:10px;color:var(--muted)}
+.dr-team.up{border-color:var(--gold);color:var(--gold)}
+.dr-picks{margin-top:10px;font-size:11px;color:var(--muted);line-height:1.7}
+.dr-picks b{color:var(--text);font-weight:500}
+.dr-btn{margin-top:12px}
+.dp-filters{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:12px 18px;border-bottom:1px solid var(--border)}
+.dp-filters .ls-input{flex:1 1 160px;width:auto;margin:0}
+.dp-toggle{font-size:11px;color:var(--muted);display:flex;align-items:center;gap:6px;cursor:pointer}
+.dp-owned{font-size:10px;color:var(--muted);max-width:90px;text-align:right}
 .vote-episodes{display:flex;flex-wrap:wrap;gap:6px;padding:12px 18px;border-bottom:1px solid var(--border)}
 .ve-btn{
   background:none;border:1px solid var(--border2);border-radius:14px;padding:6px 12px;cursor:pointer;
@@ -1113,7 +1127,7 @@ button.ticker-news:hover{opacity:1;color:#fff}
       </div>
       <div class="fsb-divider"></div>
       <div class="fsb-item">
-        <div class="fsb-val" style="color:var(--muted)">Draft Open</div>
+        <div class="fsb-val" id="draft-status" style="color:var(--muted)">Not started</div>
         <div class="fsb-lbl">Draft Status</div>
       </div>
     </div>
@@ -1131,7 +1145,7 @@ button.ticker-news:hover{opacity:1;color:#fff}
       <div class="fc-col fc-roster-col">
         <div class="fc-col-header">
           <span class="fc-col-label">My Roster</span>
-          <span class="fc-col-hint">10 slots · ✕ to drop</span>
+          <span class="fc-col-hint">10 slots</span>
         </div>
         <div class="roster-grid" id="roster-grid"></div>
         <div class="fc-col-header" style="margin-top:2px">
@@ -1145,6 +1159,11 @@ button.ticker-news:hover{opacity:1;color:#fff}
         <div class="fc-col-header">
           <span class="fc-col-label">Draft Pool</span>
           <span class="fc-col-hint">Sorted by fantasy value</span>
+        </div>
+        <div id="draft-room"></div>
+        <div class="dp-filters">
+          <input class="ls-input" id="dp-search" type="search" placeholder="Search by name or show…" aria-label="Search the draft pool">
+          <label class="dp-toggle"><input type="checkbox" id="dp-on-now"> On air now or soon</label>
         </div>
         <div class="draft-pool" id="draft-pool"></div>
       </div>
