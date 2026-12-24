@@ -8,7 +8,7 @@ export interface Episode {
 export interface Season {
   season: number;
   year: number;
-  episodes: number;
+  episodes?: number; // unset until the season has finished airing
   status: 'aired' | 'current' | 'upcoming';
   storyline: string;
   notableEpisode?: string;
@@ -43,12 +43,12 @@ export const SEASONS: FranchiseSeasons[] = [
       { season: 16, year: 2021, episodes: 15, status: 'aired', storyline: 'Noella Bergener joins. Vicki and Tamra depart.' },
       { season: 17, year: 2022, episodes: 13, status: 'aired', storyline: 'Jen Armstrong, Jessica Perez arrive. Nicole James controversies.' },
       { season: 18, year: 2023, episodes: 18, status: 'aired', storyline: 'Tamra and Vicki return. Katie Ginella and Jennifer Pedranti join.', notableEpisode: 'The reunion: Vicki and Shannon face-off' },
-      { season: 19, year: 2025, episodes: 18, status: 'current', storyline: 'The 20th anniversary season. Full ensemble showdown.' },
+      { season: 19, year: 2025, episodes: 18, status: 'aired', storyline: 'The 20th anniversary season. Full ensemble showdown.' },
     ],
   },
   {
     franchiseId: 'rhony',
-    currentSeason: 15,
+    currentSeason: 16,
     seasons: [
       { season: 1, year: 2008, episodes: 9, status: 'aired', storyline: 'Bethenny, Ramona, LuAnn, Alex, and Jill introduce New York.' },
       { season: 2, year: 2009, episodes: 16, status: 'aired', storyline: 'The group dynamic crystallizes. Kelly Bensimon joins.' },
@@ -64,7 +64,8 @@ export const SEASONS: FranchiseSeasons[] = [
       { season: 12, year: 2020, episodes: 13, status: 'aired', storyline: 'Leah McSweeney debuts. COVID cut-short season.' },
       { season: 13, year: 2021, episodes: 13, status: 'aired', storyline: 'Eboni K. Williams joins — first Black cast member. Race conversations.' },
       { season: 14, year: 2022, episodes: 19, status: 'aired', storyline: 'Full reboot. New cast: Sai, Erin, Ubah, Jessel, Brynn.', notableEpisode: 'Jessel Takar\'s explosive debut' },
-      { season: 15, year: 2024, episodes: 16, status: 'current', storyline: 'New era ensemble finds its footing. Jenna Lyons standout.' },
+      { season: 15, year: 2024, episodes: 16, status: 'aired', storyline: 'New era ensemble finds its footing. Jenna Lyons standout.' },
+      { season: 16, year: 2026, status: 'current', storyline: 'Carole Radziwill returns beside Erin, Jessel, and Sai. Daisy Toye, Erika Hammond, and Hailey Glassman join.' },
     ],
   },
   {
@@ -86,12 +87,12 @@ export const SEASONS: FranchiseSeasons[] = [
       { season: 13, year: 2020, episodes: 16, status: 'aired', storyline: 'Porsha\'s activism spotlight. NeNe departs mid-season.' },
       { season: 14, year: 2021, episodes: 17, status: 'aired', storyline: 'Post-NeNe era. Sanya Richards-Ross and Marlo Hampton join.' },
       { season: 15, year: 2022, episodes: 17, status: 'aired', storyline: 'Shereé returns. Kenya vs. Marlo. Kandi business drama.' },
-      { season: 16, year: 2024, episodes: 18, status: 'current', storyline: 'New additions shake the peach. Legacy cast vs. newcomers.' },
+      { season: 16, year: 2024, episodes: 18, status: 'aired', storyline: 'New additions shake the peach. Legacy cast vs. newcomers.' },
     ],
   },
   {
     franchiseId: 'rhonj',
-    currentSeason: 14,
+    currentSeason: 15,
     seasons: [
       { season: 1, year: 2009, episodes: 10, status: 'aired', storyline: 'Teresa, Jacqueline, Dina, Caroline, and Danielle. The table flip.', notableEpisode: 'Season 1 finale table flip' },
       { season: 2, year: 2010, episodes: 14, status: 'aired', storyline: 'Danielle Staub\'s stalker drama. Brownstone brawl.' },
@@ -106,7 +107,8 @@ export const SEASONS: FranchiseSeasons[] = [
       { season: 11, year: 2020, episodes: 14, status: 'aired', storyline: 'Jackie Goldschneider joins. Teresa and Louie arc begins.' },
       { season: 12, year: 2021, episodes: 15, status: 'aired', storyline: 'Teresa and Louie Ruelas engagement. Evan Goldschneider rumors.' },
       { season: 13, year: 2022, episodes: 13, status: 'aired', storyline: 'Teresa\'s wedding. Gorga family rift reaches peak.', notableEpisode: 'Joe and Melissa skip Teresa\'s wedding' },
-      { season: 14, year: 2024, episodes: 17, status: 'current', storyline: 'Post-Gorga era. Teresa vs. the table. New alliances form.' },
+      { season: 14, year: 2024, episodes: 17, status: 'aired', storyline: 'Post-Gorga era. Teresa vs. the table. New alliances form.' },
+      { season: 15, year: 2027, status: 'upcoming', storyline: 'Teresa, Melissa, and Dolores return with five new Housewives. Premieres January 19.' },
     ],
   },
   {
@@ -126,7 +128,7 @@ export const SEASONS: FranchiseSeasons[] = [
       { season: 11, year: 2020, episodes: 20, status: 'aired', storyline: 'Erika Jayne\'s Tom Girardi fraud surfaces. Crystal Kung Minkoff joins.' },
       { season: 12, year: 2021, episodes: 18, status: 'aired', storyline: 'Kathy Hilton joins. Aspen limo meltdown. Erika Jayne legal drama peaks.', notableEpisode: 'Kathy Hilton Aspen meltdown' },
       { season: 13, year: 2022, episodes: 14, status: 'aired', storyline: 'Kyle-Mauricio separation begins. Lisa Rinna exits after this season.' },
-      { season: 14, year: 2024, episodes: 18, status: 'current', storyline: 'Post-Rinna era. Bozoma Saint John, Dolores Catania guest. New dynamics.' },
+      { season: 14, year: 2024, episodes: 18, status: 'aired', storyline: 'Post-Rinna era. Bozoma Saint John, Dolores Catania guest. New dynamics.' },
     ],
   },
   {
@@ -144,7 +146,7 @@ export const SEASONS: FranchiseSeasons[] = [
   },
   {
     franchiseId: 'rhop',
-    currentSeason: 9,
+    currentSeason: 11,
     seasons: [
       { season: 1, year: 2016, episodes: 15, status: 'aired', storyline: 'Gizelle, Karen, Ashley, Robyn, Charrisse introduce Potomac.' },
       { season: 2, year: 2017, episodes: 12, status: 'aired', storyline: 'Monique Samuels joins. The etiquette debate era.' },
@@ -154,18 +156,22 @@ export const SEASONS: FranchiseSeasons[] = [
       { season: 6, year: 2021, episodes: 18, status: 'aired', storyline: 'Monique exits. Mia Thornton and Dr. Wendy Osefo join.' },
       { season: 7, year: 2022, episodes: 18, status: 'aired', storyline: 'Robyn Dixon wedding. Karen Huger\'s DUI arrest.' },
       { season: 8, year: 2023, episodes: 17, status: 'aired', storyline: 'Karen\'s legal woes continue. New alliances shift.' },
-      { season: 9, year: 2024, episodes: 16, status: 'current', storyline: 'Post-Candiace reset. New cast member additions.' },
+      { season: 9, year: 2024, episodes: 16, status: 'aired', storyline: 'Post-Candiace reset. New cast member additions.' },
+      { season: 10, year: 2025, episodes: 20, status: 'aired', storyline: 'Aired October 2025 to March 2026.' },
+      { season: 11, year: 2026, status: 'current', storyline: 'Karen Huger is back in the cast. Wendy Osefo\'s legal case plays out on screen.' },
     ],
   },
   {
     franchiseId: 'rhoslc',
-    currentSeason: 5,
+    currentSeason: 7,
     seasons: [
       { season: 1, year: 2020, episodes: 11, status: 'aired', storyline: 'Heather, Meredith, Lisa, Whitney, Mary, Jen Shah introduce Salt Lake.' },
       { season: 2, year: 2021, episodes: 18, status: 'aired', storyline: 'Jen Shah\'s live on-camera arrest. Most dramatic Housewives moment filmed.', notableEpisode: 'Jen Shah\'s arrest filmed live' },
       { season: 3, year: 2022, episodes: 20, status: 'aired', storyline: 'Lisa\'s hot mic Meredith rant. Heather\'s mysterious black eye. Mary Cosby exits.' },
       { season: 4, year: 2023, episodes: 20, status: 'aired', storyline: 'Jen Shah sentenced to 6.5 years. Monica Garcia joins. Angie Katsanevas.' },
-      { season: 5, year: 2024, episodes: 18, status: 'current', storyline: 'Jen Shah in prison. New cast navigates post-Shah RHOSLC.' },
+      { season: 5, year: 2024, episodes: 18, status: 'aired', storyline: 'Jen Shah in prison. New cast navigates post-Shah RHOSLC.' },
+      { season: 6, year: 2025, episodes: 19, status: 'aired', storyline: 'Aired September 2025 to January 2026.' },
+      { season: 7, year: 2026, status: 'current', storyline: 'St. Patrick\'s Day in San Francisco, then a Hawaii trip that tests the truce.' },
     ],
   },
   {

@@ -1,3 +1,4 @@
+import { latestFinishedAirDate } from '../data/schedule';
 import { supabase } from './supabase';
 import { getCurrentUser } from '../auth';
 
@@ -370,7 +371,7 @@ export async function getCurrentEpisode(franchiseSlug: string): Promise<CurrentE
     .from('episodes')
     .select('id, episode_number, season_id')
     .in('season_id', seasonIds)
-    .eq('status', 'aired')
+    .lte('air_date', latestFinishedAirDate())
     .order('air_date', { ascending: false })
     .limit(1)
     .maybeSingle();

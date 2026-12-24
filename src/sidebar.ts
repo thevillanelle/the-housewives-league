@@ -199,7 +199,7 @@ function loadSeasonsPanel(f: Franchise) {
     ${currentSeason ? `
       <div class="sb-seasons-current">
         <span class="sbc-badge">NOW</span>
-        Season ${currentSeason.season} · ${currentSeason.year} · ${currentSeason.episodes} eps
+        Season ${currentSeason.season} · ${currentSeason.year} · ${currentSeason.episodes ? `${currentSeason.episodes} eps` : 'Airing now'}
       </div>` : ''}
     <div class="sb-seasons-list" id="sb-seasons-list">
       ${seasons.slice(0, 6).map(s => `
@@ -207,7 +207,7 @@ function loadSeasonsPanel(f: Franchise) {
           <div class="ssr-num">S${s.season}</div>
           <div class="ssr-info">
             <div class="ssr-year">${s.year}</div>
-            <div class="ssr-eps">${s.episodes} episodes</div>
+            <div class="ssr-eps">${s.episodes ? `${s.episodes} episodes` : s.status === 'upcoming' ? 'Coming soon' : 'Airing now'}</div>
           </div>
           <div class="ssr-story">${s.storyline}</div>
         </div>`).join('')}
@@ -226,7 +226,7 @@ function loadSeasonsPanel(f: Franchise) {
         <div class="ssr-num">S${s.season}</div>
         <div class="ssr-info">
           <div class="ssr-year">${s.year}</div>
-          <div class="ssr-eps">${s.episodes} episodes</div>
+          <div class="ssr-eps">${s.episodes ? `${s.episodes} episodes` : s.status === 'upcoming' ? 'Coming soon' : 'Airing now'}</div>
         </div>
         <div class="ssr-story">${s.storyline}</div>
       </div>`).join('');

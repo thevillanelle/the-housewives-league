@@ -1,0 +1,102 @@
+{
+  "checkedOn": "2026-12-24",
+  "source": "https://www.bravotv.com/the-daily-dish/bravo-real-housewives-schedule",
+  "seasons": [
+    {
+      "franchise": "rhony",
+      "season": 16,
+      "weekday": "Tuesday",
+      "timeET": "8 PM",
+      "episodeSource": "https://www.tvmaze.com/seasons/203525/the-real-housewives-of-new-york-city-season-16/episodeguide",
+      "episodes": [
+        { "number": 1, "title": "The Price of Perfection", "airDate": "2026-09-08" },
+        { "number": 2, "title": "Much Ado About Brunching", "airDate": "2026-09-15" },
+        { "number": 3, "title": "A Seder in Brooklyn", "airDate": "2026-09-22" },
+        { "number": 4, "title": "Gloves Off at the Gala", "airDate": "2026-09-29" },
+        { "number": 5, "title": "Trouble in Paradise", "airDate": "2026-10-06" },
+        { "number": 6, "title": "Moskito Madness", "airDate": "2026-10-13" },
+        { "number": 7, "title": "Loveless Island", "airDate": "2026-10-20" },
+        { "number": 8, "title": "Havana Fights", "airDate": "2026-10-27" },
+        { "number": 9, "title": "All Bark, No Invite", "airDate": "2026-11-03" },
+        { "number": 10, "title": "Joke's on You", "airDate": "2026-11-10" },
+        { "number": 11, "title": "Peeling Back the Layers", "airDate": "2026-11-17" },
+        { "number": 12, "title": "Echoes of the Past", "airDate": "2026-12-01" },
+        { "number": 13, "title": "Good Vibes Only", "airDate": "2026-12-08" },
+        { "number": 14, "title": "The Princess and the Private Plane", "airDate": "2026-12-15" },
+        { "number": 15, "title": "Alpaca Your Bags", "airDate": "2026-12-22" },
+        { "number": 16, "title": null, "airDate": "2026-12-29" },
+        { "number": 17, "title": "Reunion Part 1", "airDate": "2027-01-05", "type": "reunion" },
+        { "number": 18, "title": "Reunion Part 2", "airDate": "2027-01-12", "type": "reunion" }
+      ]
+    },
+    {
+      "franchise": "rhoslc",
+      "season": 7,
+      "weekday": "Wednesday",
+      "timeET": "8 PM",
+      "episodeSource": "https://www.tvmaze.com/shows/49980/the-real-housewives-of-salt-lake-city/episodeguide",
+      "episodes": [
+        { "number": 1, "title": "Chosen Family", "airDate": "2026-09-16" },
+        { "number": 2, "title": "Après-Ski with Lisa B", "airDate": "2026-09-23" },
+        { "number": 3, "title": "Little Green Leprechaun, Big Dirty Secret", "airDate": "2026-09-30" },
+        { "number": 4, "title": "Fortune and Misfortune", "airDate": "2026-10-07" },
+        { "number": 5, "title": "Hypocrisy and Bull...", "airDate": "2026-10-14" },
+        { "number": 6, "title": "Boss Up or Shut Up", "airDate": "2026-10-21" },
+        { "number": 7, "title": "Star Signs and Struggles", "airDate": "2026-10-28" },
+        { "number": 8, "title": "Reiki'd Over the Coals", "airDate": "2026-11-04" },
+        { "number": 9, "title": "Feed Her to the Sharks", "airDate": "2026-11-11" },
+        { "number": 10, "title": "Amends with Friends", "airDate": "2026-11-18" },
+        { "number": 11, "title": "Maui Mystery, Solved", "airDate": "2026-11-25" },
+        { "number": 12, "title": "Lei Down the Law", "airDate": "2026-12-02" },
+        { "number": 13, "title": "Hostess with the Roastest", "airDate": "2026-12-09" },
+        { "number": 14, "title": "Roast Redux", "airDate": "2026-12-16" },
+        { "number": 15, "title": "Your Energy Is Tragic, Tragic", "airDate": "2026-12-23" },
+        { "number": 16, "title": "A Prom to Remember", "airDate": "2027-01-06" }
+      ]
+    },
+    {
+      "franchise": "rhop",
+      "season": 11,
+      "weekday": "Sunday",
+      "timeET": "8 PM",
+      "episodeSource": "https://www.tvmaze.com/seasons/205608/the-real-housewives-of-potomac-season-11/episodeguide",
+      "episodes": [
+        { "number": 1, "title": "Read Between the Lies", "airDate": "2026-10-11" },
+        { "number": 2, "title": "Sofia Home!", "airDate": "2026-10-18" },
+        { "number": 3, "title": "She Said, She Said", "airDate": "2026-10-25" },
+        { "number": 4, "title": "Tough Love", "airDate": "2026-11-01" },
+        { "number": 5, "title": "Shady Beaches", "airDate": "2026-11-08" },
+        { "number": 6, "title": "Something in the Water", "airDate": "2026-11-15" },
+        { "number": 7, "title": "Cold Beach, Hot Gossip", "airDate": "2026-11-22" },
+        { "number": 8, "title": "Surprise Surprise", "airDate": "2026-11-29" },
+        { "number": 9, "title": "Sorori-Tea! Fun", "airDate": "2026-12-06" },
+        { "number": 10, "title": "Proud Mother", "airDate": "2026-12-13" },
+        { "number": 11, "title": "Glitch, Please", "airDate": "2026-12-20" },
+        { "number": 12, "title": "London Calling", "airDate": "2026-12-27" },
+        { "number": 13, "title": "Cry Me a River Thames", "airDate": "2027-01-03" }
+      ]
+    },
+    {
+      "franchise": "rhonj",
+      "season": 15,
+      "weekday": "Tuesday",
+      "timeET": null,
+      "episodeSource": "https://www.bravotv.com/the-daily-dish/bravo-real-housewives-schedule",
+      "episodes": [
+        { "number": 1, "title": null, "airDate": "2027-01-19" }
+      ]
+    }
+  ],
+  "leagueEvents": [
+    {
+      "date": "2026-10-01",
+      "title": "THL Season 1 Draft — Opening Day",
+      "note": "Fantasy season begins"
+    },
+    {
+      "date": "2026-12-02",
+      "title": "THL Season 1 — Mid-Season Rankings",
+      "note": "Community vote results"
+    }
+  ]
+}
