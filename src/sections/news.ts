@@ -1,4 +1,5 @@
 import { getNews, filterForFranchise, type NewsItem } from '../news-cache';
+import { escapeHtml } from '../lib/html';
 import { FRANCHISES } from '../data/franchises';
 
 const NEWS_FRANCHISE_KEYWORDS: Record<string, string[]> = {
@@ -48,11 +49,11 @@ function renderCard(item: NewsItem): string {
   return `
     <a class="news-card" href="${safe}" target="_blank" rel="noopener">
       <div class="nc-meta">
-        <span class="nc-source">${item.source}</span>
+        <span class="nc-source">${escapeHtml(item.source)}</span>
         ${badge}
         <span class="nc-time">${relativeTime(item.publishedAt)}</span>
       </div>
-      <div class="nc-headline">${item.headline}</div>
+      <div class="nc-headline">${escapeHtml(item.headline)}</div>
       <div class="nc-read">Read story →</div>
     </a>`;
 }

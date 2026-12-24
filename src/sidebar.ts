@@ -1,3 +1,4 @@
+import { escapeHtml } from './lib/html';
 import { type Franchise } from './data/franchises';
 import { HOUSEWIVES, TIER_COLORS, TIER_LABELS } from './data/housewives';
 import { setActiveFranchise } from './state';
@@ -100,7 +101,7 @@ async function loadFranchiseNews(f: Franchise) {
     <div class="sb-news-label">Latest News</div>
     ${relevant.map(item => `
       <a class="sb-news-item" href="${item.url}" target="_blank" rel="noopener">
-        <div class="sb-news-headline">${item.headline}</div>
+        <div class="sb-news-headline">${escapeHtml(item.headline)}</div>
         <div class="sb-news-meta">
           <span class="sb-news-source">${item.source}</span>
           <span class="sb-news-time">${relativeTime(item.publishedAt)}</span>
