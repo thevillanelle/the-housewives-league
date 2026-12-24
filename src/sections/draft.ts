@@ -1,4 +1,4 @@
-import { HOUSEWIVES, TIER_COLORS, TIER_LABELS, type Housewife } from '../data/housewives';
+import { HOUSEWIVES, isOnCast, TIER_COLORS, TIER_LABELS, type Housewife } from '../data/housewives';
 import { FRANCHISES } from '../data/franchises';
 import { SCHEDULE, easternToday } from '../data/schedule';
 import { getCurrentUser, openAuthModal } from '../auth';
@@ -22,7 +22,7 @@ let error = '';
 const today = easternToday();
 const ON_AIR = new Set(SCHEDULE.seasons
   .filter(s => s.episodes.some(e => e.airDate >= today)).map(s => s.franchise));
-const isOnAir = (h: Housewife) => h.status === 'current' && ON_AIR.has(h.primaryFranchise);
+const isOnAir = (h: Housewife) => isOnCast(h) && ON_AIR.has(h.primaryFranchise);
 
 const showOf = (h: Housewife) => FRANCHISES.find(f => f.id === h.primaryFranchise);
 const nameOf = (slug: string) => HOUSEWIVES.find(h => h.id === slug)?.name ?? slug;

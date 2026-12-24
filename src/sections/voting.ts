@@ -1,4 +1,4 @@
-import { HOUSEWIVES, type Housewife } from '../data/housewives';
+import { HOUSEWIVES, isOnCast, type Housewife } from '../data/housewives';
 import { FRANCHISES } from '../data/franchises';
 import { getCurrentUser } from '../auth';
 import { getMyRosterSlugs, lockedPanel, wireLockButtons } from './fantasy';
@@ -61,7 +61,7 @@ function renderPointValues() {
 
 function castOf(franchiseSlug: string): Housewife[] {
   return HOUSEWIVES
-    .filter(h => h.primaryFranchise === franchiseSlug && (h.status === 'current' || h.status === 'friend_of'))
+    .filter(h => h.primaryFranchise === franchiseSlug && isOnCast(h))
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
