@@ -89,6 +89,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);font-famil
   text-transform:uppercase;cursor:pointer;transition:all .2s;
   font-family:'Space Mono',monospace;outline:none;padding:6px 16px;flex-shrink:0
 }
+.nav-menu-btn{display:none}
 .nav-btn:hover{color:var(--text);border-color:var(--accent)}
 .nav-btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
 .nav-btn.primary:hover{background:var(--accent2);border-color:var(--accent2)}
@@ -931,6 +932,53 @@ button.ticker-news:hover{opacity:1;color:#fff}
 .rtt-type{font-family:'Space Mono',monospace;font-size:8px;letter-spacing:1px;text-transform:uppercase;flex-shrink:0}
 .rtt-name{color:var(--muted)}
 .rtt-rel{font-family:'Space Mono',monospace;font-size:9px;letter-spacing:2px;text-transform:uppercase}
+
+/* ── TABLETS AND PHONES ──────────────────────────────────────────────── */
+@media (max-width:1000px){
+  .fantasy-command{grid-template-columns:1fr 1.2fr}
+  .fc-vote-col{grid-column:1/-1}
+  .trade-layout,.cal-grid,.analytics-cols{grid-template-columns:1fr}
+  .trade-layout{min-height:0}
+}
+@media (max-width:760px){
+  .nav-sep,.nav-live{display:none}
+  .nav-logo{margin-right:12px}
+  .nav-menu-btn{display:block;order:3;margin-left:8px}
+  .nav-links{
+    display:none;position:absolute;top:var(--nav-h);left:0;right:0;
+    flex-direction:column;align-items:stretch;gap:0;padding:8px 0;
+    background:var(--bg);border-bottom:1px solid var(--border2)
+  }
+  .nav-links.open{display:flex}
+  .nav-link{padding:16px 20px;font-size:12px;text-align:left;border-radius:0}
+  .nav-link::after{display:none}
+  .nav-link.active{color:var(--accent)}
+  .nav-user-chip span{max-width:90px}
+
+  /* iPhones zoom the page when a field's text is smaller than 16px. */
+  input,select{font-size:16px !important}
+  .section-inner{padding:28px 16px 60px}
+  .section-header{margin-bottom:24px}
+  .section-title{font-size:34px}
+
+  .fantasy-stat-bar{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .fsb-divider{display:none}
+  .fantasy-tabs{overflow-x:auto}
+  .fantasy-command,.elog-layout{grid-template-columns:1fr}
+  .roster-slot.empty~.roster-slot.empty{display:none}
+  .draft-pool{max-height:460px}
+  .dp-draft-btn,.trade-accept-btn,.trade-reject-btn,.ve-btn,.pfb-btn,.nfb-btn,.players-filter-btn,.uni-filter-btn{min-height:38px}
+  .trade-roster-list,.trade-opp-list{max-height:320px;overflow-y:auto}
+
+  #news-grid{grid-template-columns:1fr}
+  #sidebar{width:100%;right:-100%}
+  #sidebar.open{right:0}
+  #legend{display:none}
+
+  #player-modal-content{width:calc(100% - 24px);max-height:calc(100dvh - 48px)}
+  .pm-layout{grid-template-columns:1fr}
+  .pm-left{padding:32px 20px 24px;border-right:none;border-bottom:1px solid var(--border)}
+}
 </style>
 </head>
 <body>
@@ -968,7 +1016,8 @@ button.ticker-news:hover{opacity:1;color:#fff}
 <nav id="nav">
   <div class="nav-logo">THL <em>·</em></div>
   <div class="nav-sep"></div>
-  <div class="nav-links">
+  <button class="nav-btn nav-menu-btn" id="nav-menu" aria-expanded="false" aria-controls="nav-links">Menu</button>
+  <div class="nav-links" id="nav-links">
     <button class="nav-link active" data-section="globe">Globe</button>
     <button class="nav-link" data-section="universe">Universe</button>
     <button class="nav-link" data-section="players">Players</button>
@@ -1014,7 +1063,7 @@ button.ticker-news:hover{opacity:1;color:#fff}
     <div id="sb-seasons-panel" style="display:none;margin-top:20px"></div>
     <div id="sb-news" style="display:none;margin-top:20px"></div>
     <div class="sb-cta">
-      <button class="sb-btn sb-btn-primary" onclick="document.querySelector('[data-section=fantasy]').click()">Draft From This Franchise</button>
+      <button class="sb-btn sb-btn-primary" id="sb-draft" onclick="document.querySelector('[data-section=fantasy]').click()">Draft From This Franchise</button>
       <button class="sb-btn sb-btn-secondary" onclick="document.querySelector('[data-section=players]').click()">Browse All Players</button>
     </div>
   </div>

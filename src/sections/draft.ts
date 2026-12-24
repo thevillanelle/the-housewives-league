@@ -1,8 +1,9 @@
 import { HOUSEWIVES, TIER_COLORS, TIER_LABELS, type Housewife } from '../data/housewives';
 import { FRANCHISES } from '../data/franchises';
 import { SCHEDULE, easternToday } from '../data/schedule';
-import { getCurrentUser } from '../auth';
-import { getCurrentSection } from '../nav';
+import { getCurrentUser, openAuthModal } from '../auth';
+import { getCurrentSection, navigateTo } from '../nav';
+import { activeFranchiseId } from '../state';
 import { lockedPanel, reloadDraft, wireLockButtons } from './fantasy';
 import { escapeHtml } from '../lib/html';
 import { addFreeAgent, autoPick, draftPick, startDraft, type DraftState, type MyTeam } from '../lib/game';
@@ -34,6 +35,7 @@ export function renderDraft(nextTeam: MyTeam | null, nextDraft: DraftState | nul
   renderStatus();
   renderRoom();
   renderPool();
+  paintRosterButtons();
 }
 
 function renderStatus() {
@@ -60,6 +62,7 @@ async function act(change: () => Promise<void>) {
   busy = false;
   renderRoom();
   renderPool();
+  paintRosterButtons();
 }
 
 // ── Draft room ───────────────────────────────────────────────────────────
@@ -159,15 +162,49 @@ function renderPool() {
   pool.scrollTop = scrolled;
 
   pool.querySelectorAll<HTMLElement>('.dp-draft-btn:not(.disabled)').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const slug = btn.dataset.id!;
-      const { leagueId, teamId } = team!;
-      act(() => draft!.status === 'drafting' ? draftPick(leagueId, slug) : addFreeAgent(teamId, slug));
-    });
+    btn.addEventListener('click', () => take(btn.dataset.id!));
+  });
+}
+
+function take(slug: string) {
+  const { leagueId, teamId } = team!;
+  return act(() => draft!.status === 'drafting' ? draftPick(leagueId, slug) : addFreeAgent(teamId, slug));
+}
+
+// ── Roster buttons on the Players page and profiles ──────────────────────
+
+interface RosterButton { label: string; onClick?: () => void }
+
+function rosterButton(slug: string): RosterButton {
+  if (!getCurrentUser()) return { label: 'Sign In to Draft', onClick: openAuthModal };
+  if (!team || !draft) return { label: 'Set Up a League', onClick: () => navigateTo('fantasy') };
+  const owner = draft.owners[slug];
+  if (owner === team.teamId) return { label: '✓ On Your Roster' };
+  if (owner) return { label: `On ${draft.teams.find(t => t.id === owner)?.name ?? 'Another Team'}` };
+  if (busy) return { label: 'Saving…' };
+  if (draft.status === 'pending') return { label: 'Draft Not Started', onClick: () => navigateTo('fantasy') };
+  if (draft.status === 'drafting') {
+    return draft.onTheClock === team.teamId ? { label: '+ Draft Her', onClick: () => take(slug) } : { label: 'Not Your Turn Yet' };
+  }
+  return roster.length < draft.rosterSize ? { label: '+ Add to Roster', onClick: () => take(slug) } : { label: 'Your Roster Is Full' };
+}
+
+/** Sets every roster button inside `root` to what this manager can do with that woman right now. */
+export function paintRosterButtons(root: ParentNode = document) {
+  root.querySelectorAll<HTMLButtonElement>('[data-roster-slug]').forEach(btn => {
+    const { label, onClick } = rosterButton(btn.dataset.rosterSlug!);
+    btn.textContent = label;
+    btn.disabled = !onClick;
+    btn.onclick = onClick ? e => { e.stopPropagation(); onClick(); } : null;
   });
 }
 
 export function initDraft() {
+  document.getElementById('sb-draft')?.addEventListener('click', () => {
+    search = FRANCHISES.find(f => f.id === activeFranchiseId)?.abbr ?? '';
+    (document.getElementById('dp-search') as HTMLInputElement).value = search;
+    renderPool();
+  });
   document.getElementById('dp-search')?.addEventListener('input', e => {
     search = (e.target as HTMLInputElement).value.trim();
     renderPool();

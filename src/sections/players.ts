@@ -1,5 +1,6 @@
 import { HOUSEWIVES, TIER_COLORS, TIER_LABELS, type Housewife } from '../data/housewives';
 import { FRANCHISES } from '../data/franchises';
+import { paintRosterButtons } from './draft';
 import { activeFranchiseId, setActiveFranchise } from '../state';
 
 const STATUS_LABELS: Record<string, string> = {
@@ -129,7 +130,7 @@ function renderCard(h: Housewife): string {
         <div class="pc-highlights">
           ${h.careerHighlights.slice(0, 2).map(hl => `<div class="pc-highlight">· ${hl}</div>`).join('')}
         </div>
-        <button class="pc-draft-btn">+ Add to Roster</button>
+        <button class="pc-draft-btn" data-roster-slug="${h.id}"></button>
       </div>
     </div>
   `;
@@ -180,16 +181,7 @@ function renderGrid() {
 
   grid.innerHTML = list.map(renderCard).join('');
 
-  grid.querySelectorAll<HTMLElement>('.pc-draft-btn').forEach(btn => {
-    btn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      btn.textContent = '✓ On Roster';
-      btn.style.background = 'rgba(181,66,106,.18)';
-      btn.style.color = 'var(--accent)';
-      btn.style.borderColor = 'rgba(181,66,106,.4)';
-      btn.disabled = true;
-    });
-  });
+  paintRosterButtons(grid);
 
   grid.querySelectorAll<HTMLElement>('.player-card').forEach(card => {
     card.addEventListener('click', (e) => {
