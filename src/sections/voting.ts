@@ -8,11 +8,13 @@ import {
   type OpenEpisode, type VoteCategory, type VotePicks,
 } from '../lib/game';
 
+const MAX_IN_MOMENT = 4;
+
 const CATEGORIES: { key: VoteCategory; rule: string; label: string; desc: string }[] = [
   { key: 'mvp', rule: 'mvp_1st', label: 'Episode MVP', desc: 'Who ran this episode?' },
   { key: 'best_confessional', rule: 'best_confessional', label: 'Best Confessional', desc: 'Most iconic talking-head moment' },
   { key: 'best_read', rule: 'best_read', label: 'Best Read', desc: 'Who delivered the best read?' },
-  { key: 'best_moment', rule: 'best_moment', label: 'Best Moment', desc: 'The scene everyone will remember' },
+  { key: 'best_moment', rule: 'best_moment', label: 'Best Moment', desc: 'The scene everyone will remember. Add everyone who made it.' },
   { key: 'drama_impact', rule: 'drama_impact', label: 'Drama Impact', desc: 'Biggest story driver this episode' },
   { key: 'best_confrontation_winner', rule: 'best_confrontation_winner', label: 'Confrontation Win', desc: 'Who won the confrontation?' },
   { key: 'best_confrontation_loser', rule: 'best_confrontation_loser', label: 'Confrontation Loss', desc: 'And who did she beat?' },
@@ -62,6 +64,15 @@ function castOf(franchiseSlug: string): Housewife[] {
     .filter(h => h.primaryFranchise === franchiseSlug && (h.status === 'current' || h.status === 'friend_of'))
     .sort((a, b) => a.name.localeCompare(b.name));
 }
+
+/** One dropdown per category. Best Moment gets another each time one is filled. */
+function slotsFor(key: VoteCategory, picks: VotePicks): string[] {
+  const chosen = picks[key] ?? [];
+  if (key !== 'best_moment') return [chosen[0] ?? ''];
+  return chosen.length < MAX_IN_MOMENT ? [...chosen, ''] : chosen;
+}
+
+const sameWomen = (a: string[] = [], b: string[] = []) => a.length === b.length && a.every(slug => b.includes(slug));
 
 function closingTime(date: Date): string {
   return date.toLocaleString('en-US', {
@@ -123,7 +134,8 @@ export function renderVoting() {
             <span class="vc-pts">${points(c.rule)}</span>
           </div>
           <div class="vc-desc">${c.desc}</div>
-          <select class="vote-select" data-cat="${c.key}" aria-label="${c.label}">${options}</select>
+          ${slotsFor(c.key, picks).map((_, i) =>
+            `<select class="vote-select" data-cat="${c.key}" data-slot="${i}" aria-label="${c.label}${i ? `, woman ${i + 1}` : ''}">${options}</select>`).join('')}
         </div>`).join('')}
     </div>
     <div style="padding:16px 18px;border-top:1px solid var(--border)">
@@ -143,9 +155,13 @@ export function renderVoting() {
 
   panel.querySelectorAll<HTMLSelectElement>('.vote-select').forEach(sel => {
     const key = sel.dataset.cat as VoteCategory;
-    sel.value = picks[key] ?? '';
+    const slot = Number(sel.dataset.slot);
+    sel.value = picks[key]?.[slot] ?? '';
     sel.addEventListener('change', () => {
-      drafts.set(episode.id, { ...drafts.get(episode.id), [key]: sel.value || undefined });
+      const chosen = [...(drafts.get(episode.id)?.[key] ?? [])];
+      chosen[slot] = sel.value;
+      drafts.set(episode.id, { ...drafts.get(episode.id), [key]: [...new Set(chosen.filter(Boolean))] });
+      if (key === 'best_moment') renderVoting(); // shows or hides the next dropdown
     });
   });
 
@@ -155,9 +171,9 @@ export function renderVoting() {
 async function submit(episodeId: number) {
   const draft = drafts.get(episodeId) ?? {};
   const before = saved.get(episodeId) ?? {};
-  const changes: Partial<Record<VoteCategory, string | null>> = {};
+  const changes: VotePicks = {};
   for (const { key } of CATEGORIES) {
-    if (draft[key] !== before[key]) changes[key] = draft[key] ?? null;
+    if (!sameWomen(draft[key], before[key])) changes[key] = draft[key] ?? [];
   }
   if (Object.keys(changes).length === 0) {
     message = { ok: false, text: 'Pick at least one winner, or change a pick, first.' };
@@ -170,7 +186,7 @@ async function submit(episodeId: number) {
   renderVoting();
   try {
     await castVotes(episodeId, changes);
-    if (CATEGORIES.some(({ key }) => draft[key])) saved.set(episodeId, { ...draft });
+    if (CATEGORIES.some(({ key }) => draft[key]?.length)) saved.set(episodeId, { ...draft });
     else saved.delete(episodeId);
     message = { ok: true, text: 'Your votes are in.' };
   } catch (err) {

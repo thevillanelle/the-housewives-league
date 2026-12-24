@@ -66,13 +66,18 @@ LANGUAGE sql STABLE SET search_path = public AS $$
 $$;
 
 -- ── CASTING VOTES ────────────────────────────────────────────────────────
--- One pick per person per category. A pick can be changed or cleared until voting closes.
+-- One pick per person per category, except Best Moment, which can name up to 4 women in the
+-- same scene. Picks can be changed or cleared until voting closes.
+
+ALTER TABLE votes DROP CONSTRAINT votes_episode_id_user_id_category_key;
+ALTER TABLE votes ADD UNIQUE (episode_id, user_id, category, housewife_id);
+CREATE UNIQUE INDEX votes_one_pick ON votes (episode_id, user_id, category) WHERE category <> 'best_moment';
 
 DROP POLICY "Users manage own votes" ON votes;
 CREATE POLICY "Users read own votes" ON votes FOR SELECT USING (auth.uid() = user_id);
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON votes FROM anon, authenticated;
 
--- p_picks maps a category to a Housewife's slug, or to null to clear that pick.
+-- p_picks maps a category to the list of slugs picked in it. An empty list clears that category.
 CREATE FUNCTION cast_votes(p_episode_id INTEGER, p_picks JSONB)
 RETURNS VOID
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
@@ -80,6 +85,7 @@ DECLARE
   voter UUID := auth.uid();
   ep RECORD;
   pick RECORD;
+  v_slug TEXT;
   picked_id INTEGER;
 BEGIN
   IF voter IS NULL THEN
@@ -102,24 +108,23 @@ BEGIN
     RAISE EXCEPTION 'Voting for this episode has closed.';
   END IF;
 
-  FOR pick IN SELECT key AS category, value AS slug FROM jsonb_each_text(p_picks) LOOP
-    IF pick.slug IS NULL THEN
-      DELETE FROM votes WHERE episode_id = p_episode_id AND user_id = voter AND category = pick.category;
-      CONTINUE;
+  FOR pick IN SELECT key AS category, value AS slugs FROM jsonb_each(p_picks) LOOP
+    IF jsonb_array_length(pick.slugs) > (CASE WHEN pick.category = 'best_moment' THEN 4 ELSE 1 END) THEN
+      RAISE EXCEPTION 'That is too many picks for one category.';
     END IF;
+    DELETE FROM votes WHERE episode_id = p_episode_id AND user_id = voter AND category = pick.category;
 
-    SELECT h.id INTO picked_id
-    FROM housewives h JOIN franchise_memberships m ON m.housewife_id = h.id
-    WHERE h.slug = pick.slug AND m.franchise_id = ep.franchise_id
-    LIMIT 1;
-    IF picked_id IS NULL THEN
-      RAISE EXCEPTION 'That Housewife is not on this show.';
-    END IF;
-
-    INSERT INTO votes (episode_id, user_id, category, housewife_id)
-    VALUES (p_episode_id, voter, pick.category, picked_id)
-    ON CONFLICT (episode_id, user_id, category)
-      DO UPDATE SET housewife_id = EXCLUDED.housewife_id, created_at = now();
+    FOR v_slug IN SELECT DISTINCT jsonb_array_elements_text(pick.slugs) LOOP
+      SELECT h.id INTO picked_id
+      FROM housewives h JOIN franchise_memberships m ON m.housewife_id = h.id
+      WHERE h.slug = v_slug AND m.franchise_id = ep.franchise_id
+      LIMIT 1;
+      IF picked_id IS NULL THEN
+        RAISE EXCEPTION 'That Housewife is not on this show.';
+      END IF;
+      INSERT INTO votes (episode_id, user_id, category, housewife_id)
+      VALUES (p_episode_id, voter, pick.category, picked_id);
+    END LOOP;
   END LOOP;
 
   IF EXISTS (
@@ -142,6 +147,7 @@ CREATE UNIQUE INDEX fantasy_scores_one_award ON fantasy_scores (episode_id, cate
 -- Awards every episode whose voting has closed and that has not been counted yet.
 -- The app calls it on load. The caller can't influence the result: it only reads votes,
 -- and each episode is counted once. Ties share the place and each get its full points.
+-- Best Moment can be a group scene: every woman named by more than half of its voters wins.
 CREATE FUNCTION score_closed_episodes()
 RETURNS INTEGER
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
@@ -156,18 +162,20 @@ BEGIN
     FOR UPDATE SKIP LOCKED
   LOOP
     WITH tally AS (
-      SELECT category, housewife_id, count(*) AS n,
-             sum(count(*)) OVER (PARTITION BY category) AS total,
-             rank() OVER (PARTITION BY category ORDER BY count(*) DESC) AS place
-      FROM votes WHERE episode_id = ep.id
-      GROUP BY category, housewife_id
+      SELECT v.category, v.housewife_id, count(*) AS n, c.total,
+             rank() OVER (PARTITION BY v.category ORDER BY count(*) DESC) AS place
+      FROM votes v
+      JOIN (SELECT category, count(DISTINCT user_id) AS total
+            FROM votes WHERE episode_id = ep.id GROUP BY category) c ON c.category = v.category
+      WHERE v.episode_id = ep.id
+      GROUP BY v.category, v.housewife_id, c.total
     ),
     winners AS (
       SELECT housewife_id, n, total, category AS voted_in,
              CASE WHEN category <> 'mvp' THEN category
                   ELSE 'mvp_' || (ARRAY['1st', '2nd', '3rd'])[place::int] END AS award
       FROM tally
-      WHERE place = 1 OR (category = 'mvp' AND place <= 3)
+      WHERE place = 1 OR (category = 'mvp' AND place <= 3) OR (category = 'best_moment' AND n * 2 > total)
     ),
     awards AS (
       SELECT housewife_id, award, n || ' of ' || total || ' votes' AS reason
