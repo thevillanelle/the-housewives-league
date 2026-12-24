@@ -1,4 +1,3 @@
-import { latestFinishedAirDate } from '../data/schedule';
 import { supabase } from './supabase';
 import { getCurrentUser } from '../auth';
 
@@ -8,7 +7,6 @@ import { getCurrentUser } from '../auth';
 
 let housewifeIdBySlug: Map<string, number> | null = null;
 let housewifeSlugById: Map<number, string> | null = null;
-let franchiseIdBySlug: Map<string, number> | null = null;
 
 async function ensureHousewifeMaps() {
   if (housewifeIdBySlug) return;
@@ -18,24 +16,10 @@ async function ensureHousewifeMaps() {
   housewifeSlugById = new Map((data ?? []).map(r => [r.id, r.slug]));
 }
 
-async function ensureFranchiseMap() {
-  if (franchiseIdBySlug) return;
-  const { data, error } = await supabase!.from('franchises').select('id, slug');
-  if (error) throw error;
-  franchiseIdBySlug = new Map((data ?? []).map(r => [r.slug, r.id]));
-}
-
 async function housewifeIdFor(slug: string): Promise<number> {
   await ensureHousewifeMaps();
   const id = housewifeIdBySlug!.get(slug);
   if (id === undefined) throw new Error(`Unknown housewife slug: ${slug}`);
-  return id;
-}
-
-async function franchiseIdFor(slug: string): Promise<number> {
-  await ensureFranchiseMap();
-  const id = franchiseIdBySlug!.get(slug);
-  if (id === undefined) throw new Error(`Unknown franchise slug: ${slug}`);
   return id;
 }
 
@@ -161,40 +145,9 @@ export interface StandingsRow {
 }
 
 export async function fetchStandings(leagueId: string): Promise<StandingsRow[]> {
-  const { data: teams, error: teamsError } = await supabase!
-    .from('fantasy_teams')
-    .select('id, name')
-    .eq('league_id', leagueId);
-  if (teamsError) throw teamsError;
-  if (!teams || teams.length === 0) return [];
-
-  const teamIds = teams.map(t => t.id);
-  const { data: slots, error: slotsError } = await supabase!
-    .from('roster_slots')
-    .select('team_id, housewife_id')
-    .in('team_id', teamIds);
-  if (slotsError) throw slotsError;
-
-  const housewifeIds = [...new Set((slots ?? []).map(s => s.housewife_id))];
-  const scoreByHousewife = new Map<number, number>();
-  if (housewifeIds.length) {
-    const { data: scores, error: scoresError } = await supabase!
-      .from('fantasy_scores')
-      .select('housewife_id, points')
-      .in('housewife_id', housewifeIds);
-    if (scoresError) throw scoresError;
-    for (const row of scores ?? []) {
-      scoreByHousewife.set(row.housewife_id, (scoreByHousewife.get(row.housewife_id) ?? 0) + row.points);
-    }
-  }
-
-  return teams
-    .map(team => {
-      const myHousewifeIds = (slots ?? []).filter(s => s.team_id === team.id).map(s => s.housewife_id);
-      const points = myHousewifeIds.reduce((sum, id) => sum + (scoreByHousewife.get(id) ?? 0), 0);
-      return { teamId: team.id, name: team.name, points };
-    })
-    .sort((a, b) => b.points - a.points);
+  const { data, error } = await supabase!.rpc('league_standings', { p_league_id: leagueId });
+  if (error) throw error;
+  return (data ?? []).map((row: any) => ({ teamId: row.team_id, name: row.name, points: Number(row.points) }));
 }
 
 // ── Roster ───────────────────────────────────────────────────────────────
@@ -343,143 +296,123 @@ export async function fetchTeamTradeHistory(teamId: string): Promise<TradeHistor
 }
 
 // ── Voting / Scoring ─────────────────────────────────────────────────────
+// The browser only sends votes. Counting and awarding happen in the database
+// (supabase/migrations/20261225_fair_scoring.sql).
 
-// Maps the frontend's short vote-category keys to the DB's `votes.category` enum.
-const CATEGORY_DB_MAP: Record<string, string> = {
-  mvp: 'mvp',
-  confessional: 'best_confessional',
-  read: 'best_read',
-  moment: 'best_moment',
-  drama: 'drama_impact',
-  confrontation: 'best_confrontation_winner',
-};
+export type VoteCategory =
+  | 'mvp' | 'best_confessional' | 'best_read' | 'best_moment' | 'drama_impact'
+  | 'best_confrontation_winner' | 'best_confrontation_loser';
 
-export interface CurrentEpisode {
+export type VotePicks = Partial<Record<VoteCategory, string>>;
+
+export interface OpenEpisode {
   id: number;
-  episodeNumber: number;
-  seasonId: number;
-}
-
-export async function getCurrentEpisode(franchiseSlug: string): Promise<CurrentEpisode | null> {
-  const franchiseId = await franchiseIdFor(franchiseSlug);
-  const { data: seasons, error: seasonsError } = await supabase!.from('seasons').select('id').eq('franchise_id', franchiseId);
-  if (seasonsError) throw seasonsError;
-  const seasonIds = (seasons ?? []).map(s => s.id);
-  if (!seasonIds.length) return null;
-
-  const { data: episode, error: episodeError } = await supabase!
-    .from('episodes')
-    .select('id, episode_number, season_id')
-    .in('season_id', seasonIds)
-    .lte('air_date', latestFinishedAirDate())
-    .order('air_date', { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  if (episodeError) throw episodeError;
-  if (!episode) return null;
-  return { id: episode.id, episodeNumber: episode.episode_number, seasonId: episode.season_id };
-}
-
-export async function submitVote(opts: {
-  category: string;
-  points: number;
-  housewifeSlug: string;
   franchiseSlug: string;
-}): Promise<void> {
-  const user = requireUser();
-  const dbCategory = CATEGORY_DB_MAP[opts.category];
-  if (!dbCategory) throw new Error(`Unknown vote category: ${opts.category}`);
-
-  const episode = await getCurrentEpisode(opts.franchiseSlug);
-  if (!episode) throw new Error("This housewife's franchise doesn't have an aired episode yet.");
-
-  const housewifeId = await housewifeIdFor(opts.housewifeSlug);
-
-  const { error: voteError } = await supabase!.from('votes').insert({
-    episode_id: episode.id,
-    user_id: user.id,
-    category: dbCategory,
-    housewife_id: housewifeId,
-  });
-  if (voteError) {
-    if (voteError.code === '23505') {
-      throw new Error("You've already voted this category for the current episode.");
-    }
-    throw voteError;
-  }
-
-  const { error: scoreError } = await supabase!.from('fantasy_scores').insert({
-    housewife_id: housewifeId,
-    episode_id: episode.id,
-    season_id: episode.seasonId,
-    category: opts.category,
-    points: opts.points,
-    reason: `Community vote: ${opts.category}`,
-  });
-  if (scoreError) throw scoreError;
-}
-
-export interface EpisodeHistoryEntry {
-  episodeId: number;
+  seasonNumber: number;
   episodeNumber: number;
-  entries: { slug: string; points: number }[];
+  title: string | null;
+  closesAt: Date;
 }
 
-export async function fetchSeasonLeaderboard(teamId: string): Promise<{ slug: string; points: number }[]> {
-  await ensureHousewifeMaps();
-  const roster = await fetchRoster(teamId);
-  if (!roster.length) return [];
-  const housewifeIds = roster.map(slug => housewifeIdBySlug!.get(slug)!).filter(id => id !== undefined);
-  if (!housewifeIds.length) return [];
-
-  const { data, error } = await supabase!.from('fantasy_scores').select('housewife_id, points').in('housewife_id', housewifeIds);
+/** Awards any episode whose voting has closed since someone last opened the app. */
+export async function scoreClosedEpisodes(): Promise<void> {
+  const { error } = await supabase!.rpc('score_closed_episodes');
   if (error) throw error;
-
-  const totals = new Map<number, number>();
-  for (const row of data ?? []) totals.set(row.housewife_id, (totals.get(row.housewife_id) ?? 0) + row.points);
-
-  return [...totals.entries()]
-    .map(([id, points]) => ({ slug: housewifeSlugById!.get(id) ?? '', points }))
-    .filter(r => r.slug)
-    .sort((a, b) => b.points - a.points)
-    .slice(0, 10);
 }
 
-export async function fetchEpisodeHistory(teamId: string): Promise<EpisodeHistoryEntry[]> {
+export async function fetchOpenEpisodes(): Promise<OpenEpisode[]> {
+  const { data, error } = await supabase!.rpc('open_episodes');
+  if (error) throw error;
+  return (data ?? []).map((row: any) => ({
+    id: row.id,
+    franchiseSlug: row.franchise_slug,
+    seasonNumber: row.season_number,
+    episodeNumber: row.episode_number,
+    title: row.title,
+    closesAt: new Date(row.closes_at),
+  }));
+}
+
+export async function fetchScoringRules(): Promise<Map<string, number>> {
+  const { data, error } = await supabase!.from('scoring_rules').select('key, value');
+  if (error) throw error;
+  return new Map((data ?? []).map(r => [r.key, r.value]));
+}
+
+/** My saved picks, by episode id. */
+export async function fetchMyVotes(episodeIds: number[]): Promise<Map<number, VotePicks>> {
+  const user = requireUser();
   await ensureHousewifeMaps();
-  const roster = await fetchRoster(teamId);
-  if (!roster.length) return [];
-  const housewifeIds = roster.map(slug => housewifeIdBySlug!.get(slug)!).filter(id => id !== undefined);
-  if (!housewifeIds.length) return [];
-
-  const { data: scores, error: scoresError } = await supabase!
-    .from('fantasy_scores')
-    .select('housewife_id, episode_id, points')
-    .in('housewife_id', housewifeIds)
-    .not('episode_id', 'is', null);
-  if (scoresError) throw scoresError;
-  if (!scores || scores.length === 0) return [];
-
-  const episodeIds = [...new Set(scores.map(s => s.episode_id as number))];
-  const { data: episodes, error: episodesError } = await supabase!
-    .from('episodes')
-    .select('id, episode_number, air_date')
-    .in('id', episodeIds);
-  if (episodesError) throw episodesError;
-  const episodeById = new Map((episodes ?? []).map(e => [e.id, e]));
-
-  const byEpisode = new Map<number, { slug: string; points: number }[]>();
-  for (const row of scores) {
-    const list = byEpisode.get(row.episode_id!) ?? [];
-    list.push({ slug: housewifeSlugById!.get(row.housewife_id) ?? '', points: row.points });
-    byEpisode.set(row.episode_id!, list);
+  const byEpisode = new Map<number, VotePicks>();
+  if (!episodeIds.length) return byEpisode;
+  const { data, error } = await supabase!
+    .from('votes').select('episode_id, category, housewife_id').eq('user_id', user.id).in('episode_id', episodeIds);
+  if (error) throw error;
+  for (const row of data ?? []) {
+    const picks = byEpisode.get(row.episode_id) ?? {};
+    picks[row.category as VoteCategory] = housewifeSlugById!.get(row.housewife_id);
+    byEpisode.set(row.episode_id, picks);
   }
+  return byEpisode;
+}
 
-  return [...byEpisode.entries()]
-    .map(([episodeId, entries]) => ({
-      episodeId,
-      episodeNumber: episodeById.get(episodeId)?.episode_number ?? 0,
-      entries: entries.filter(e => e.slug).sort((a, b) => b.points - a.points).slice(0, 3),
-    }))
-    .sort((a, b) => (episodeById.get(b.episodeId)?.air_date ?? '').localeCompare(episodeById.get(a.episodeId)?.air_date ?? ''));
+/** Saves picks for one episode. A null pick clears that category. */
+export async function castVotes(episodeId: number, picks: Partial<Record<VoteCategory, string | null>>): Promise<void> {
+  requireUser();
+  const { error } = await supabase!.rpc('cast_votes', { p_episode_id: episodeId, p_picks: picks });
+  if (error) throw new Error(error.message);
+}
+
+export interface HousewifePoints { slug: string; points: number }
+
+/** Points each woman has earned for this team, while she was on its roster. */
+export async function fetchTeamLeaders(teamId: string): Promise<HousewifePoints[]> {
+  await ensureHousewifeMaps();
+  const { data, error } = await supabase!.rpc('team_scores', { p_team_id: teamId });
+  if (error) throw error;
+  const totals = new Map<string, number>();
+  for (const row of data ?? []) {
+    const slug = housewifeSlugById!.get(row.housewife_id);
+    if (slug) totals.set(slug, (totals.get(slug) ?? 0) + row.points);
+  }
+  return [...totals].map(([slug, points]) => ({ slug, points })).sort((a, b) => b.points - a.points);
+}
+
+export interface EpisodeAward { slug: string; category: string; points: number; reason: string }
+
+export interface EpisodeResult {
+  episodeId: number;
+  franchiseSlug: string;
+  seasonNumber: number;
+  episodeNumber: number;
+  title: string | null;
+  awards: EpisodeAward[];
+}
+
+/** The most recent episodes that were voted on, with every award given. */
+export async function fetchEpisodeResults(limit = 12): Promise<EpisodeResult[]> {
+  await ensureHousewifeMaps();
+  const { data, error } = await supabase!
+    .from('episodes')
+    .select(`
+      id, episode_number, title,
+      seasons!inner(season_number, franchises!inner(slug)),
+      fantasy_scores!inner(housewife_id, category, points, reason)
+    `)
+    .not('scored_at', 'is', null)
+    .order('air_date', { ascending: false })
+    .limit(limit);
+  if (error) throw error;
+  return (data ?? []).map((row: any) => ({
+    episodeId: row.id,
+    franchiseSlug: row.seasons.franchises.slug,
+    seasonNumber: row.seasons.season_number,
+    episodeNumber: row.episode_number,
+    title: row.title,
+    awards: row.fantasy_scores
+      .map((s: any) => ({
+        slug: housewifeSlugById!.get(s.housewife_id) ?? '', category: s.category, points: s.points, reason: s.reason ?? '',
+      }))
+      .filter((a: EpisodeAward) => a.slug),
+  }));
 }
