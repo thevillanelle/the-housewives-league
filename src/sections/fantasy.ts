@@ -2,24 +2,44 @@ import * as d3 from 'd3';
 import { HOUSEWIVES, TIER_COLORS, TIER_LABELS } from '../data/housewives';
 import { FRANCHISES } from '../data/franchises';
 import { renderTrades } from './trades';
+import { initDraft, renderDraft } from './draft';
 import { loadVoting, renderVoting } from './voting';
 import { renderEpisodeLog } from './episode-log';
 import { escapeHtml } from '../lib/html';
 import { getCurrentUser, onAuthChange, openAuthModal } from '../auth';
 import {
-  getMyTeam, createLeague, joinLeague, fetchRoster, draftHousewife, dropHousewife,
+  getMyTeam, createLeague, joinLeague, dropHousewife, fetchDraft,
   fetchStandings, scoreClosedEpisodes,
-  type MyTeam, type StandingsRow,
+  type DraftState, type MyTeam, type StandingsRow,
 } from '../lib/game';
 
 // ── State ────────────────────────────────────────────────────────────────
 
 export let myTeam: MyTeam | null = null;
 export let rosterSlugs: string[] = [];
+let draft: DraftState | null = null;
+let loadError = '';
 let standings: StandingsRow[] = [];
 let loading = false;
 
 export function getMyRosterSlugs(): string[] { return rosterSlugs; }
+
+function applyDraft(next: DraftState | null) {
+  draft = next;
+  rosterSlugs = next && myTeam
+    ? Object.entries(next.owners).filter(([, teamId]) => teamId === myTeam!.teamId).map(([slug]) => slug)
+    : [];
+}
+
+/** Re-reads rosters and the draft. Redraws only when something moved, so it is safe to call on a timer. */
+export async function reloadDraft() {
+  if (!myTeam) return;
+  const teamId = myTeam.teamId;
+  const next = await fetchDraft(myTeam.leagueId);
+  if (myTeam?.teamId !== teamId || JSON.stringify(next) === JSON.stringify(draft)) return;
+  applyDraft(next);
+  refresh();
+}
 
 function getFranchise(id: string) { return FRANCHISES.find(f => f.id === id); }
 function getFranchiseColor(id: string) { return getFranchise(id)?.color ?? '#7a5c68'; }
@@ -30,13 +50,14 @@ export async function loadState() {
   const user = getCurrentUser();
   if (!user) {
     myTeam = null;
-    rosterSlugs = [];
+    applyDraft(null);
     standings = [];
     refresh();
     return;
   }
 
   loading = true;
+  loadError = '';
   refresh();
   loadVoting();
   try {
@@ -44,14 +65,16 @@ export async function loadState() {
     await scoreClosedEpisodes().catch(err => console.error('Could not count closed episodes', err));
     myTeam = await getMyTeam();
     if (myTeam) {
-      [rosterSlugs, standings] = await Promise.all([
-        fetchRoster(myTeam.teamId),
-        fetchStandings(myTeam.leagueId),
-      ]);
+      const [nextDraft, nextStandings] = await Promise.all([fetchDraft(myTeam.leagueId), fetchStandings(myTeam.leagueId)]);
+      applyDraft(nextDraft);
+      standings = nextStandings;
     } else {
-      rosterSlugs = [];
+      applyDraft(null);
       standings = [];
     }
+  } catch (err) {
+    console.error('Could not load your league', err);
+    loadError = 'Your league could not load. Check your connection and try again.';
   } finally {
     loading = false;
     refresh();
@@ -112,7 +135,7 @@ function renderRosterGrid() {
             <div class="rs-meta"><span style="color:${fc}">${abbr}</span><span style="color:${tc};margin-left:6px">${TIER_LABELS[h.tier]}</span></div>
           </div>
           <div class="rs-value">${h.fantasyValue.toLocaleString()}</div>
-          <button class="rs-remove" data-id="${h.id}">✕</button>
+          ${draft?.status === 'active' ? `<button class="rs-remove" data-id="${h.id}" aria-label="Drop ${h.name}">✕</button>` : ''}
         </div>
       </div>`;
   }).join('');
@@ -128,63 +151,20 @@ function renderRosterGrid() {
     btn.addEventListener('click', async e => {
       e.stopPropagation();
       if (!myTeam) return;
-      await dropHousewife(myTeam.teamId, btn.dataset.id!);
-      rosterSlugs = rosterSlugs.filter(s => s !== btn.dataset.id);
-      refresh();
+      (btn as HTMLButtonElement).disabled = true;
+      await dropHousewife(myTeam.teamId, btn.dataset.id!).catch(err => console.error('Could not drop her', err));
+      await reloadDraft();
     });
   });
 }
 
 function refresh() {
   renderRosterGrid();
-  renderDraftPool();
+  renderDraft(myTeam, draft, rosterSlugs);
   updateRosterHeader();
   updateRosterValue();
   renderVoting();
   renderLeaguePanel();
-}
-
-// ── Draft Pool ─────────────────────────────────────────────────────────────
-
-function renderDraftPool() {
-  const pool = document.getElementById('draft-pool');
-  if (!pool) return;
-
-  if (!getCurrentUser()) { pool.innerHTML = lockedPanel('draft players'); wireLockButtons(pool); return; }
-  if (!myTeam) { pool.innerHTML = '<div class="elog-empty-sub">Set up your league to see the draft pool.</div>'; return; }
-
-  const available = HOUSEWIVES.filter(h => !rosterSlugs.includes(h.id))
-    .sort((a, b) => b.fantasyValue - a.fantasyValue);
-
-  pool.innerHTML = available.map(h => {
-    const fc = getFranchiseColor(h.primaryFranchise);
-    const abbr = getFranchiseAbbr(h.primaryFranchise);
-    const tc = TIER_COLORS[h.tier];
-    const canDraft = rosterSlugs.length < myTeam!.rosterSize;
-    return `
-      <div class="dp-row" data-id="${h.id}">
-        <div class="dp-avatar" style="border-color:${fc}">${getInitials(h.name)}</div>
-        <div class="dp-info">
-          <div class="dp-name">${h.name}</div>
-          <div class="dp-meta"><span style="color:${fc}">${abbr}</span><span style="color:${tc};margin-left:6px">${TIER_LABELS[h.tier]}</span></div>
-        </div>
-        <div class="dp-value">${h.fantasyValue.toLocaleString()}</div>
-        <button class="dp-draft-btn ${canDraft ? '' : 'disabled'}" data-id="${h.id}" ${canDraft ? '' : 'disabled'}>
-          ${canDraft ? 'Draft' : 'Full'}
-        </button>
-      </div>`;
-  }).join('');
-
-  pool.querySelectorAll<HTMLElement>('.dp-draft-btn:not(.disabled)').forEach(btn => {
-    btn.addEventListener('click', async e => {
-      e.stopPropagation();
-      if (!myTeam || rosterSlugs.length >= myTeam.rosterSize) return;
-      const slug = btn.dataset.id!;
-      await draftHousewife(myTeam.teamId, slug);
-      rosterSlugs = [...rosterSlugs, slug];
-      refresh();
-    });
-  });
 }
 
 // ── League Creation ─────────────────────────────────────────────────────────
@@ -201,6 +181,13 @@ function renderLeaguePanel() {
 
   if (loading) {
     panel.innerHTML = '<div class="elog-empty-sub">Loading your league…</div>';
+    return;
+  }
+
+  if (loadError) {
+    panel.innerHTML = `<div class="league-setup"><div class="ls-prompt">${loadError}</div>
+      <div class="ls-btns"><button class="ls-btn" id="league-retry">Try Again</button></div></div>`;
+    document.getElementById('league-retry')?.addEventListener('click', loadState);
     return;
   }
 
@@ -255,7 +242,7 @@ function renderLeaguePanel() {
     leagueBusy = true;
     renderLeaguePanel();
     try {
-      myTeam = await createLeague('Solo Fantasy Mode', 'You', 1);
+      await createLeague('Solo Fantasy Mode', 'You', 1);
       await loadState();
     } catch (err) {
       leagueError = err instanceof Error ? err.message : 'Could not start solo mode.';
@@ -403,6 +390,7 @@ function renderAnalyticsChart() {
 // ── Init ───────────────────────────────────────────────────────────────────
 
 export function initFantasy() {
+  initDraft();
   initTabs();
   refresh();
   onAuthChange(() => { loadState(); });

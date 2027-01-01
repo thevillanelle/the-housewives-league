@@ -185,6 +185,7 @@ function renderShell() {
           <span class="trade-col-label">Pending Offers For You</span>
         </div>
         <div class="trade-log" id="trade-pending-list">${pendingInboxHTML}</div>
+        ${tradeError ? `<div class="vote-msg err" style="padding:0 16px 10px" role="status">${escapeHtml(tradeError)}</div>` : ''}
 
         <div class="trade-col-header" style="margin-top:2px">
           <span class="trade-col-label">Trade History</span>
@@ -225,7 +226,6 @@ function renderShell() {
             <button class="trade-submit-btn ${canPropose ? '' : 'disabled'}" id="trade-submit" ${canPropose ? '' : 'disabled'}>
               ${proposing ? 'Sending…' : 'Propose Trade'}
             </button>
-            ${tradeError ? `<div style="color:#c0546e;font-size:11px;margin-top:8px">${tradeError}</div>` : ''}
           </div>` : `
           <div class="trade-proposal-hint">
             Select a player from your roster and one from their roster to propose a trade
@@ -261,7 +261,7 @@ function renderShell() {
     tradeError = '';
     renderShell();
     try {
-      await proposeTrade(myTeam.leagueId, myTeam.teamId, selectedOpponent, myOfferPick, theirOfferPick);
+      await proposeTrade(myTeam.teamId, selectedOpponent, myOfferPick, theirOfferPick);
       myOfferPick = '';
       theirOfferPick = '';
       await loadTradeData();
@@ -275,7 +275,12 @@ function renderShell() {
 
   panel.querySelectorAll<HTMLElement>('.trade-accept-btn').forEach(btn => {
     btn.addEventListener('click', async () => {
-      await respondToTrade(btn.dataset.id!, true);
+      tradeError = '';
+      try {
+        await respondToTrade(btn.dataset.id!, true);
+      } catch (err) {
+        tradeError = err instanceof Error ? err.message : 'Could not accept that trade.';
+      }
       // Refresh fantasy.ts's roster state first so getMyRosterSlugs() below
       // reflects the swap by the time loadTradeData() re-renders this panel.
       await refreshFantasyState();

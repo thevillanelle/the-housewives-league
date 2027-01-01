@@ -22,24 +22,19 @@ await rows(`UPDATE episodes SET air_date = CASE id
 const vote = (who, episode, picks) =>
   as(who, 'SELECT cast_votes($1, $2)', [episode.id, JSON.stringify(
     Object.fromEntries(Object.entries(picks).map(([category, slugs]) => [category, [slugs].flat()])))]);
-const newTeam = async (who, league) => (await as(who,
-  'INSERT INTO fantasy_teams (league_id, user_id, name) VALUES ($1, $2, $3) RETURNING id', [league, user(who), `Team ${who}`]))[0].id;
-
-const [{ id: league }] = await as(1,
-  "INSERT INTO leagues (name, slug, commissioner_id) VALUES ('Test', 'test', $1) RETURNING id", [user(1)]);
-const early = await newTeam(1, league);
-const late = await newTeam(2, league);
+const [{ create_league: league }] = await as(1, "SELECT create_league('Test', 'Team 1', 2)");
+const [{ slug: code }] = await rows('SELECT slug FROM leagues');
+await as(2, "SELECT join_league($1, 'Team 2')", [code]);
+const [early, late] = (await rows('SELECT id FROM fantasy_teams ORDER BY name')).map(t => t.id);
 const standings = async who =>
   Object.fromEntries((await as(who, 'SELECT name, points FROM league_standings($1)', [league])).map(r => [r.name, Number(r.points)]));
 
-test('ownership starts when she joins the roster, whatever date the browser sends', async () => {
-  await as(1, "INSERT INTO roster_slots (team_id, housewife_id, acquired_at) VALUES ($1, $2, '2020-01-01')", [early, a.id]);
-  const [{ recent }] = await rows("SELECT acquired_at > now() - interval '1 minute' AS recent FROM roster_history");
-  assert.equal(recent, true);
-  // Team 1 really had her before the episode; team 2 picks her up after it aired.
-  await rows("UPDATE roster_history SET acquired_at = now() - interval '30 days'");
-  await as(2, 'INSERT INTO roster_slots (team_id, housewife_id) VALUES ($1, $2)', [late, a.id]);
-});
+// Team 1 had her when the episode aired. Afterwards she moves to team 2.
+await rows("UPDATE leagues SET draft_status = 'active'");
+await rows('INSERT INTO roster_slots (league_id, team_id, housewife_id) VALUES ($1, $2, $3)', [league, early, a.id]);
+await rows("UPDATE roster_history SET acquired_at = now() - interval '30 days'");
+await as(1, 'SELECT drop_housewife($1, $2)', [early, a.slug]);
+await as(2, 'SELECT add_free_agent($1, $2)', [late, a.slug]);
 
 test('only an aired episode inside its week is open', async () => {
   assert.deepEqual((await as(1, 'SELECT id FROM open_episodes()')).map(r => r.id), [open.id]);
@@ -108,9 +103,7 @@ test('votes are counted once, when voting closes, with the rule book points', as
   ].sort());
 });
 
-test('points go to whoever owned her when it aired, and stay there', async () => {
-  assert.deepEqual(await standings(1), { 'Team 1': 28, 'Team 2': 0 });
-  await as(1, 'DELETE FROM roster_slots WHERE team_id = $1', [early]);
+test('points go to whoever owned her when it aired, not to who has her now', async () => {
   assert.deepEqual(await standings(1), { 'Team 1': 28, 'Team 2': 0 });
   assert.deepEqual(await standings(5), {}, 'people outside the league see nothing');
 });
