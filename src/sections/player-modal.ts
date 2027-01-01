@@ -1,5 +1,6 @@
 import { HOUSEWIVES, TIER_COLORS, TIER_LABELS, type Housewife } from '../data/housewives';
 import { FRANCHISES } from '../data/franchises';
+import { paintRosterButtons } from './draft';
 
 function getFranchise(id: string) {
   return FRANCHISES.find(f => f.id === id);
@@ -83,9 +84,7 @@ function renderModal(h: Housewife) {
           </div>
         </div>
 
-        <button class="pm-draft-btn" id="pm-draft-btn" data-id="${h.id}">
-          + Add to Roster
-        </button>
+        <button class="pm-draft-btn" data-roster-slug="${h.id}"></button>
       </div>
 
       <div class="pm-right">
@@ -109,14 +108,7 @@ function renderModal(h: Housewife) {
     if (e.target === overlay) closeModal();
   });
 
-  const draftBtn = document.getElementById('pm-draft-btn');
-  if (draftBtn) {
-    draftBtn.addEventListener('click', () => {
-      draftBtn.textContent = '✓ On Roster';
-      draftBtn.classList.add('drafted');
-      (draftBtn as HTMLButtonElement).disabled = true;
-    });
-  }
+  paintRosterButtons(content);
 }
 
 function closeModal() {
@@ -127,6 +119,8 @@ export function initPlayerModal() {
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') closeModal();
   });
+
+  document.addEventListener('thl:navigate', closeModal);
 
   document.addEventListener('thl:open-player', (e: Event) => {
     const id = (e as CustomEvent).detail as string;
