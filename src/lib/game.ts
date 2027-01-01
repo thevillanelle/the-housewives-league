@@ -30,29 +30,22 @@ export interface MyTeam {
   leagueSlug: string;
   rosterSize: number;
   maxTeams: number;
+  isCommissioner: boolean;
 }
 
-export async function getMyTeam(): Promise<MyTeam | null> {
-  const user = requireUser();
-  const { data, error } = await supabase!
-    .from('fantasy_teams')
-    .select('id, name, leagues!inner(id, name, slug, roster_size, max_teams)')
-    .eq('user_id', user.id)
-    .order('created_at', { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  if (error) throw error;
-  if (!data) return null;
-  const league = Array.isArray(data.leagues) ? data.leagues[0] : data.leagues;
-  return {
-    teamId: data.id,
-    teamName: data.name,
-    leagueId: league.id,
-    leagueName: league.name,
-    leagueSlug: league.slug,
-    rosterSize: league.roster_size,
-    maxTeams: league.max_teams,
-  };
+/** Every league I'm in, newest first. */
+export async function fetchMyLeagues(): Promise<MyTeam[]> {
+  const rows = await call<any[]>('my_leagues', {});
+  return rows.map(row => ({
+    teamId: row.team_id,
+    teamName: row.team_name,
+    leagueId: row.league_id,
+    leagueName: row.league_name,
+    leagueSlug: row.code,
+    rosterSize: row.roster_size,
+    maxTeams: row.max_teams,
+    isCommissioner: row.is_commissioner,
+  }));
 }
 
 /** Runs a database function. Its error messages are written for managers, so they are shown as they are. */
@@ -63,13 +56,16 @@ async function call<T = void>(name: string, args: Record<string, unknown>): Prom
   return data as T;
 }
 
-export async function createLeague(leagueName: string, teamName: string, maxTeams: number): Promise<void> {
-  await call('create_league', { p_name: leagueName, p_team_name: teamName, p_max_teams: maxTeams });
-}
+/** Both answer with the league's id. */
+export const createLeague = (leagueName: string, teamName: string, maxTeams: number) =>
+  call<string>('create_league', { p_name: leagueName, p_team_name: teamName, p_max_teams: maxTeams });
+export const joinLeague = (code: string, teamName: string) =>
+  call<string>('join_league', { p_code: code, p_team_name: teamName });
 
-export async function joinLeague(code: string, teamName: string): Promise<void> {
-  await call('join_league', { p_code: code, p_team_name: teamName });
-}
+export const renameTeam = (teamId: string, name: string) => call('rename_team', { p_team_id: teamId, p_name: name });
+export const renameLeague = (leagueId: string, name: string) => call('rename_league', { p_league_id: leagueId, p_name: name });
+export const leaveLeague = (leagueId: string) => call('leave_league', { p_league_id: leagueId });
+export const removeTeam = (teamId: string) => call('remove_team', { p_team_id: teamId });
 
 // ── Draft ────────────────────────────────────────────────────────────────
 

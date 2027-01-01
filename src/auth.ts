@@ -10,7 +10,13 @@ export function onAuthChange(cb: (user: User | null) => void) {
   authChangeListeners.push(cb);
 }
 
+let notifiedUserId: string | null | undefined;
+
+/** Only speaks up when the person changes, not each time Supabase refreshes their session. */
 function notifyAuthChange() {
+  const id = currentUser?.id ?? null;
+  if (id === notifiedUserId) return;
+  notifiedUserId = id;
   authChangeListeners.forEach(cb => cb(currentUser));
 }
 
@@ -46,10 +52,12 @@ export function initAuth() {
 
   syncUser();
 
-  supabase.auth.onAuthStateChange((_event, session) => {
+  supabase.auth.onAuthStateChange((event, session) => {
     currentUser = session?.user ?? null;
     updateNavUserState();
-    closeAuthModal();
+    // They followed the link in a password reset email.
+    if (event === 'PASSWORD_RECOVERY') { openAuthModal(); setAuthMode('reset'); }
+    else if (event === 'SIGNED_IN' && authMode !== 'reset') closeAuthModal();
     notifyAuthChange();
   });
 
@@ -62,8 +70,9 @@ export function initAuth() {
     await supabase!.auth.signOut();
   });
 
-  document.getElementById('auth-tab-signin')?.addEventListener('click', () => setAuthTab('signin'));
-  document.getElementById('auth-tab-signup')?.addEventListener('click', () => setAuthTab('signup'));
+  document.getElementById('auth-tab-signin')?.addEventListener('click', () => setAuthMode('signin'));
+  document.getElementById('auth-tab-signup')?.addEventListener('click', () => setAuthMode('signup'));
+  document.getElementById('auth-forgot')?.addEventListener('click', () => setAuthMode('forgot'));
 
   document.getElementById('auth-submit')?.addEventListener('click', handleAuthSubmit);
   document.getElementById('auth-password')?.addEventListener('keydown', (e) => {
@@ -71,20 +80,33 @@ export function initAuth() {
   });
 }
 
-function setAuthTab(tab: 'signin' | 'signup') {
-  document.querySelectorAll('.auth-tab').forEach(t => t.classList.remove('active'));
-  document.getElementById(`auth-tab-${tab}`)?.classList.add('active');
+type AuthMode = 'signin' | 'signup' | 'forgot' | 'reset';
 
-  const submit = document.getElementById('auth-submit');
-  if (submit) submit.textContent = tab === 'signin' ? 'Sign In' : 'Create Account';
+const SUBMIT_LABELS: Record<AuthMode, string> = {
+  signin: 'Sign In', signup: 'Create Account', forgot: 'Email Me a Reset Link', reset: 'Save New Password',
+};
 
+let authMode: AuthMode = 'signin';
+
+function setAuthMode(mode: AuthMode) {
+  authMode = mode;
+  document.getElementById('auth-tab-signin')?.classList.toggle('active', mode === 'signin' || mode === 'forgot');
+  document.getElementById('auth-tab-signup')?.classList.toggle('active', mode === 'signup');
+  const show = (id: string, on: boolean) => { document.getElementById(id)!.style.display = on ? '' : 'none'; };
+  show('auth-tabs', mode !== 'reset');
+  show('auth-email-field', mode !== 'reset');
+  show('auth-password-field', mode !== 'forgot');
+  show('auth-forgot', mode === 'signin');
+  document.getElementById('auth-password-label')!.textContent = mode === 'reset' ? 'New password' : 'Password';
+  (document.getElementById('auth-password') as HTMLInputElement).autocomplete =
+    mode === 'signin' ? 'current-password' : 'new-password';
+  document.getElementById('auth-submit')!.textContent = SUBMIT_LABELS[mode];
   clearAuthError();
-  (document.getElementById('auth-modal') as HTMLElement).dataset.mode = tab;
 }
 
 export function openAuthModal() {
   document.getElementById('auth-modal-overlay')?.classList.add('open');
-  setAuthTab('signin');
+  setAuthMode('signin');
   (document.getElementById('auth-email') as HTMLInputElement).value = '';
   (document.getElementById('auth-password') as HTMLInputElement).value = '';
 }
@@ -105,35 +127,30 @@ function showAuthError(msg: string) {
 
 async function handleAuthSubmit() {
   if (!supabase) return;
+  const { auth } = supabase;
   const email = (document.getElementById('auth-email') as HTMLInputElement).value.trim();
   const password = (document.getElementById('auth-password') as HTMLInputElement).value;
-  const mode = (document.getElementById('auth-modal') as HTMLElement).dataset.mode;
   const btn = document.getElementById('auth-submit') as HTMLButtonElement;
+  const mode = authMode;
 
   clearAuthError();
-  btn.disabled = true;
-  btn.textContent = 'Please wait…';
-
-  if (!email || !password) {
-    showAuthError('Email and password are required.');
-    btn.disabled = false;
-    btn.textContent = mode === 'signup' ? 'Create Account' : 'Sign In';
+  if ((mode !== 'reset' && !email) || (mode !== 'forgot' && !password)) {
+    showAuthError(mode === 'forgot' ? 'Enter your email.' : mode === 'reset' ? 'Enter a new password.' : 'Email and password are required.');
     return;
   }
 
-  if (mode === 'signup') {
-    const { error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: { emailRedirectTo: window.location.origin },
-    });
-    if (error) showAuthError(error.message);
-    else showAuthError('Check your email to confirm your account.');
-  } else {
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) showAuthError(error.message);
-  }
-
+  btn.disabled = true;
+  btn.textContent = 'Please wait…';
+  const here = window.location.origin;
+  const { error } = mode === 'signup' ? await auth.signUp({ email, password, options: { emailRedirectTo: here } })
+    : mode === 'forgot' ? await auth.resetPasswordForEmail(email, { redirectTo: here })
+    : mode === 'reset' ? await auth.updateUser({ password })
+    : await auth.signInWithPassword({ email, password });
   btn.disabled = false;
-  btn.textContent = mode === 'signup' ? 'Create Account' : 'Sign In';
+  btn.textContent = SUBMIT_LABELS[mode];
+
+  if (error) showAuthError(error.message);
+  else if (mode === 'signup') showAuthError('Check your email to confirm your account.');
+  else if (mode === 'forgot') showAuthError('If that email has an account, a reset link is on its way.');
+  else if (mode === 'reset') { authMode = 'signin'; closeAuthModal(); }
 }

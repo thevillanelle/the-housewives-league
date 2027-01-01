@@ -13,6 +13,7 @@ import {
 let opponents: OpponentTeam[] = [];
 let pendingTrades: PendingTrade[] = [];
 let tradeHistory: TradeHistoryEntry[] = [];
+let loadedTeamId: string | null = null;
 let selectedOpponent: string | null = null;
 let myOfferPick = '';
 let theirOfferPick = '';
@@ -94,12 +95,18 @@ export function renderTrades() {
     return;
   }
 
-  if (opponents.length === 0 && pendingTrades.length === 0 && tradeHistory.length === 0 && !loadingTrades) {
-    loadTradeData();
-    return;
+  // Start clean when the league changed, so one league's teams never show in another.
+  if (loadedTeamId !== myTeam.teamId) {
+    loadedTeamId = myTeam.teamId;
+    opponents = [];
+    pendingTrades = [];
+    tradeHistory = [];
+    selectedOpponent = null;
+    myOfferPick = '';
+    theirOfferPick = '';
+    tradeError = '';
   }
-
-  renderShell();
+  loadTradeData();
 }
 
 function renderShell() {

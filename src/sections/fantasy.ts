@@ -3,18 +3,22 @@ import { HOUSEWIVES, TIER_COLORS, TIER_LABELS } from '../data/housewives';
 import { FRANCHISES } from '../data/franchises';
 import { renderTrades } from './trades';
 import { initDraft, renderDraft } from './draft';
+import { renderLeaguePanel } from './league';
 import { loadVoting, renderVoting } from './voting';
 import { renderEpisodeLog } from './episode-log';
 import { escapeHtml } from '../lib/html';
 import { getCurrentUser, onAuthChange, openAuthModal } from '../auth';
 import {
-  getMyTeam, createLeague, joinLeague, dropHousewife, fetchDraft,
+  fetchMyLeagues, dropHousewife, fetchDraft,
   fetchStandings, scoreClosedEpisodes,
   type DraftState, type MyTeam, type StandingsRow,
 } from '../lib/game';
 
 // ── State ────────────────────────────────────────────────────────────────
 
+const LEAGUE_KEY = 'thl:league'; // the league this browser last looked at
+
+let leagues: MyTeam[] = [];
 export let myTeam: MyTeam | null = null;
 export let rosterSlugs: string[] = [];
 let draft: DraftState | null = null;
@@ -46,9 +50,16 @@ function getFranchiseColor(id: string) { return getFranchise(id)?.color ?? '#7a5
 function getFranchiseAbbr(id: string) { return getFranchise(id)?.abbr ?? id.toUpperCase(); }
 function getInitials(name: string) { return name.split(' ').map(p => p[0]).join('').slice(0, 2).toUpperCase(); }
 
+/** Remembers which league to show. Reloads it too, unless the caller is about to. */
+export function selectLeague(leagueId: string, reload = true) {
+  localStorage.setItem(LEAGUE_KEY, leagueId);
+  if (reload) loadState();
+}
+
 export async function loadState() {
   const user = getCurrentUser();
   if (!user) {
+    leagues = [];
     myTeam = null;
     applyDraft(null);
     standings = [];
@@ -63,7 +74,8 @@ export async function loadState() {
   try {
     // Standings still load if this fails; the next visit counts the votes instead.
     await scoreClosedEpisodes().catch(err => console.error('Could not count closed episodes', err));
-    myTeam = await getMyTeam();
+    leagues = await fetchMyLeagues();
+    myTeam = leagues.find(l => l.leagueId === localStorage.getItem(LEAGUE_KEY)) ?? leagues[0] ?? null;
     if (myTeam) {
       const [nextDraft, nextStandings] = await Promise.all([fetchDraft(myTeam.leagueId), fetchStandings(myTeam.leagueId)]);
       applyDraft(nextDraft);
@@ -164,132 +176,7 @@ function refresh() {
   updateRosterHeader();
   updateRosterValue();
   renderVoting();
-  renderLeaguePanel();
-}
-
-// ── League Creation ─────────────────────────────────────────────────────────
-
-let leagueMode: 'create' | 'join' | null = null;
-let leagueBusy = false;
-let leagueError = '';
-
-function renderLeaguePanel() {
-  const panel = document.getElementById('league-panel');
-  if (!panel) return;
-
-  if (!getCurrentUser()) { panel.innerHTML = lockedPanel('create or join a league'); wireLockButtons(panel); return; }
-
-  if (loading) {
-    panel.innerHTML = '<div class="elog-empty-sub">Loading your league…</div>';
-    return;
-  }
-
-  if (loadError) {
-    panel.innerHTML = `<div class="league-setup"><div class="ls-prompt">${loadError}</div>
-      <div class="ls-btns"><button class="ls-btn" id="league-retry">Try Again</button></div></div>`;
-    document.getElementById('league-retry')?.addEventListener('click', loadState);
-    return;
-  }
-
-  if (myTeam) {
-    const standingsHTML = standings.length
-      ? standings.map((row, i) => `
-          <div class="league-item">
-            <div class="li-rank">${i + 1}</div>
-            <div class="li-name" ${row.teamId === myTeam!.teamId ? "style='font-style:italic'" : ''}>${escapeHtml(row.name)}</div>
-            <div class="li-pts">${row.points} pts</div>
-          </div>`).join('')
-      : '<div class="league-item" style="opacity:.5"><div class="li-name">Waiting for scores…</div></div>';
-
-    panel.innerHTML = `
-      <div class="league-active">
-        <div class="la-eyebrow">Your League</div>
-        <div class="la-name">${escapeHtml(myTeam.leagueName)}</div>
-        <div style="font-size:10px;color:var(--muted);margin-top:4px">Invite code: <strong>${myTeam.leagueSlug}</strong> (max ${myTeam.maxTeams} teams)</div>
-        <div class="la-standings-label">Standings</div>
-        ${standingsHTML}
-      </div>`;
-    return;
-  }
-
-  panel.innerHTML = `
-    <div class="league-setup">
-      <div class="ls-prompt">Ready to compete?</div>
-      <div class="ls-btns">
-        <button class="ls-btn" id="ls-create">Create League</button>
-        <button class="ls-btn ls-btn-sec" id="ls-join">Join League</button>
-        <button class="ls-btn ls-btn-sec" id="ls-solo">Solo Mode</button>
-      </div>
-      <div id="ls-form" style="display:${leagueMode ? 'block' : 'none'};margin-top:16px">
-        <input class="ls-input" id="ls-name-input" type="text" placeholder="${leagueMode === 'join' ? 'League invite code…' : 'League name…'}" maxlength="40">
-        <input class="ls-input" id="ls-team-input" type="text" placeholder="Your team name…" maxlength="40" style="margin-top:8px">
-        ${leagueMode === 'create' ? `
-          <div class="ls-size-row">
-            <span style="font-size:10px;color:var(--muted)">Size:</span>
-            <button class="ls-size-btn active" data-size="4">4</button>
-            <button class="ls-size-btn" data-size="6">6</button>
-            <button class="ls-size-btn" data-size="8">8</button>
-            <button class="ls-size-btn" data-size="10">10</button>
-          </div>` : ''}
-        <button class="ls-submit-btn" id="ls-submit" ${leagueBusy ? 'disabled' : ''}>${leagueBusy ? 'Please wait…' : (leagueMode === 'join' ? 'Join League' : 'Launch League')}</button>
-        ${leagueError ? `<div style="color:#c0546e;font-size:11px;margin-top:8px">${leagueError}</div>` : ''}
-      </div>
-    </div>`;
-
-  document.getElementById('ls-create')?.addEventListener('click', () => { leagueMode = 'create'; leagueError = ''; renderLeaguePanel(); });
-  document.getElementById('ls-join')?.addEventListener('click', () => { leagueMode = 'join'; leagueError = ''; renderLeaguePanel(); });
-  document.getElementById('ls-solo')?.addEventListener('click', async () => {
-    leagueBusy = true;
-    renderLeaguePanel();
-    try {
-      await createLeague('Solo Fantasy Mode', 'You', 1);
-      await loadState();
-    } catch (err) {
-      leagueError = err instanceof Error ? err.message : 'Could not start solo mode.';
-    } finally {
-      leagueBusy = false;
-      renderLeaguePanel();
-    }
-  });
-
-  let selectedSize = 4;
-  panel.querySelectorAll<HTMLElement>('.ls-size-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      panel.querySelectorAll('.ls-size-btn').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      selectedSize = Number(btn.dataset.size);
-    });
-  });
-
-  document.getElementById('ls-submit')?.addEventListener('click', async () => {
-    const nameInput = document.getElementById('ls-name-input') as HTMLInputElement;
-    const teamInput = document.getElementById('ls-team-input') as HTMLInputElement;
-    const name = nameInput.value.trim();
-    const teamName = teamInput.value.trim() || 'My Team';
-    if (!name) {
-      leagueError = leagueMode === 'join' ? 'Enter an invite code.' : 'Enter a league name.';
-      renderLeaguePanel();
-      return;
-    }
-
-    leagueBusy = true;
-    leagueError = '';
-    renderLeaguePanel();
-    try {
-      if (leagueMode === 'join') {
-        await joinLeague(name, teamName);
-      } else {
-        await createLeague(name, teamName, selectedSize);
-      }
-      leagueMode = null;
-      await loadState();
-    } catch (err) {
-      leagueError = err instanceof Error ? err.message : 'Something went wrong.';
-    } finally {
-      leagueBusy = false;
-      renderLeaguePanel();
-    }
-  });
+  renderLeaguePanel({ leagues, current: myTeam, draft, standings, loading, loadError, reload: loadState });
 }
 
 // ── Tab Manager ─────────────────────────────────────────────────────────────
