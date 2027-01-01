@@ -2,6 +2,7 @@ import { HOUSEWIVES, TIER_COLORS, TIER_LABELS } from '../data/housewives';
 import { FRANCHISES } from '../data/franchises';
 import { myTeam, getMyRosterSlugs, loadState as refreshFantasyState } from './fantasy';
 import { getCurrentUser, openAuthModal } from '../auth';
+import { escapeHtml } from '../lib/html';
 import {
   fetchOpponentTeams, proposeTrade, fetchPendingTrades, respondToTrade, fetchTeamTradeHistory,
   type OpponentTeam, type PendingTrade, type TradeHistoryEntry,
@@ -111,9 +112,9 @@ function renderShell() {
   const oppListHTML = opponents.map(o => `
     <div class="trade-opp ${selectedOpponent === o.teamId ? 'active' : ''}" data-id="${o.teamId}">
       <div class="to-stripe"></div>
-      <div class="to-icon">${o.name.split(' ').map(w => w[0]).join('').slice(0, 2)}</div>
+      <div class="to-icon">${escapeHtml(o.name.split(' ').map(w => w[0]).join('').slice(0, 2))}</div>
       <div class="to-info">
-        <div class="to-name">${o.name}</div>
+        <div class="to-name">${escapeHtml(o.name)}</div>
         <div class="to-count">${o.roster.length} players</div>
       </div>
     </div>`).join('') || '<div class="trade-empty">No other teams in your league yet — share your invite code.</div>';
@@ -147,7 +148,7 @@ function renderShell() {
         const theirH = HOUSEWIVES.find(h => h.id === t.requestedSlug);
         return `
           <div class="trade-log-row">
-            <div class="tlr-teams">${t.fromTeamName}: ${myH?.name ?? '?'} → for your ${theirH?.name ?? '?'}</div>
+            <div class="tlr-teams">${escapeHtml(t.fromTeamName)}: ${myH?.name ?? '?'} → for your ${theirH?.name ?? '?'}</div>
             <div class="tlr-actions" style="margin-top:6px">
               <button class="pm-draft-btn trade-accept-btn" data-id="${t.id}" style="margin-right:6px">Accept</button>
               <button class="pm-draft-btn trade-reject-btn" data-id="${t.id}">Reject</button>
@@ -162,8 +163,8 @@ function renderShell() {
         const requestedH = HOUSEWIVES.find(h => h.id === t.requestedSlug);
         const statusColor = t.status === 'accepted' ? '#5c9e6e' : t.status === 'rejected' ? '#b5426a' : '#c9a84c';
         const label = t.isIncoming
-          ? `${t.otherTeamName} offered ${offeredH?.name ?? '?'} for your ${requestedH?.name ?? '?'}`
-          : `You offered ${offeredH?.name ?? '?'} for ${t.otherTeamName}'s ${requestedH?.name ?? '?'}`;
+          ? `${escapeHtml(t.otherTeamName)} offered ${offeredH?.name ?? '?'} for your ${requestedH?.name ?? '?'}`
+          : `You offered ${offeredH?.name ?? '?'} for ${escapeHtml(t.otherTeamName)}'s ${requestedH?.name ?? '?'}`;
         return `
           <div class="trade-log-row">
             <div class="tlr-teams">${label}</div>
@@ -202,7 +203,7 @@ function renderShell() {
       <div class="trade-col trade-right">
         <div class="trade-col-header">
           <span class="trade-col-label">Their Roster</span>
-          <span class="trade-col-hint">${opp ? opp.name : 'Select an opponent'}</span>
+          <span class="trade-col-hint">${opp ? escapeHtml(opp.name) : 'Select an opponent'}</span>
         </div>
         <div class="trade-roster-list" id="trade-their-roster">${theirRosterHTML}</div>
 

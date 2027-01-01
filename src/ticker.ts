@@ -1,3 +1,4 @@
+import { escapeHtml } from './lib/html';
 import { getNews, filterForFranchise, type NewsItem } from './news-cache';
 
 // ── module state ─────────────────────────────────────────────────────────────
@@ -77,9 +78,9 @@ function fallbackHTML(): string {
 function newsHTML(items: NewsItem[]): string {
   const parts: string[] = [];
   items.forEach((item, idx) => {
-    const safe = item.headline.replace(/"/g, '&quot;');
+    const safe = escapeHtml(item.headline);
     parts.push(
-      `<button class="ticker-item ticker-news" data-idx="${idx}" title="${safe}">${item.headline}</button>`,
+      `<button class="ticker-item ticker-news" data-idx="${idx}" title="${safe}">${safe}</button>`,
       `<span class="ticker-item gold">— ${item.source}</span>`,
       `<span class="ticker-sep">·</span>`,
     );

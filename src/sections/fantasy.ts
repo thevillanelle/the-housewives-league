@@ -2,10 +2,13 @@ import * as d3 from 'd3';
 import { HOUSEWIVES, TIER_COLORS, TIER_LABELS } from '../data/housewives';
 import { FRANCHISES } from '../data/franchises';
 import { renderTrades } from './trades';
+import { loadVoting, renderVoting } from './voting';
+import { renderEpisodeLog } from './episode-log';
+import { escapeHtml } from '../lib/html';
 import { getCurrentUser, onAuthChange, openAuthModal } from '../auth';
 import {
   getMyTeam, createLeague, joinLeague, fetchRoster, draftHousewife, dropHousewife,
-  fetchStandings, submitVote, fetchSeasonLeaderboard, fetchEpisodeHistory,
+  fetchStandings, scoreClosedEpisodes,
   type MyTeam, type StandingsRow,
 } from '../lib/game';
 
@@ -35,7 +38,10 @@ export async function loadState() {
 
   loading = true;
   refresh();
+  loadVoting();
   try {
+    // Standings still load if this fails; the next visit counts the votes instead.
+    await scoreClosedEpisodes().catch(err => console.error('Could not count closed episodes', err));
     myTeam = await getMyTeam();
     if (myTeam) {
       [rosterSlugs, standings] = await Promise.all([
@@ -52,7 +58,7 @@ export async function loadState() {
   }
 }
 
-function lockedPanel(action: string): string {
+export function lockedPanel(action: string): string {
   return `
     <div class="league-setup">
       <div class="ls-prompt">Sign in to ${action}</div>
@@ -62,7 +68,7 @@ function lockedPanel(action: string): string {
     </div>`;
 }
 
-function wireLockButtons(root: HTMLElement) {
+export function wireLockButtons(root: HTMLElement) {
   root.querySelectorAll<HTMLElement>('#lock-sign-in').forEach(btn => {
     btn.addEventListener('click', openAuthModal);
   });
@@ -181,105 +187,6 @@ function renderDraftPool() {
   });
 }
 
-// ── Episode Voting ─────────────────────────────────────────────────────────
-
-const VOTE_CATS = [
-  { key: 'mvp', label: 'Episode MVP', pts: 10, desc: 'Who ran this episode?' },
-  { key: 'confessional', label: 'Best Confessional', pts: 5, desc: 'Most iconic talking-head moment' },
-  { key: 'read', label: 'Best Read', pts: 5, desc: 'Who delivered the best read?' },
-  { key: 'moment', label: 'Best Moment', pts: 5, desc: 'The scene everyone will remember' },
-  { key: 'drama', label: 'Drama Impact', pts: 5, desc: 'Biggest story driver this episode' },
-  { key: 'confrontation', label: 'Confrontation Win', pts: 5, desc: 'Who won the confrontation?' },
-];
-
-const votes: Record<string, string> = {};
-let submitting = false;
-
-function buildPlayerOptions(): string {
-  if (rosterSlugs.length === 0) {
-    return '<option value="">Draft players first to vote</option>';
-  }
-  const drafted = HOUSEWIVES.filter(h => rosterSlugs.includes(h.id));
-  return '<option value="">— Select a player —</option>' +
-    drafted.map(h => `<option value="${h.id}">${h.name} (${getFranchiseAbbr(h.primaryFranchise)})</option>`).join('');
-}
-
-function renderVoting() {
-  const panel = document.getElementById('vote-panel');
-  if (!panel) return;
-
-  if (!getCurrentUser()) { panel.innerHTML = lockedPanel('vote'); wireLockButtons(panel); return; }
-  if (!myTeam) { panel.innerHTML = '<div class="elog-empty-sub">Set up your league to start voting.</div>'; return; }
-
-  const hasRoster = rosterSlugs.length > 0;
-  panel.innerHTML = `
-    <div class="vote-header">
-      <div class="vote-eyebrow">Community Voting</div>
-      <div class="vote-title">Episode Voting</div>
-      <div class="vote-sub">${hasRoster
-        ? 'Cast your votes. Points apply to your drafted players’ most recently aired episode.'
-        : 'Draft players to your roster first, then vote after each episode.'
-      }</div>
-    </div>
-    <div class="vote-cats">
-      ${VOTE_CATS.map(c => `
-        <div class="vote-cat">
-          <div class="vc-top">
-            <span class="vc-label">${c.label}</span>
-            <span class="vc-pts">+${c.pts} pts</span>
-          </div>
-          <div class="vc-desc">${c.desc}</div>
-          ${hasRoster
-            ? `<select class="vote-select" data-cat="${c.key}">
-                ${buildPlayerOptions()}
-               </select>`
-            : `<div class="vc-locked"><span class="vc-lock-icon">◈</span> Draft a roster to vote</div>`
-          }
-        </div>`).join('')}
-    </div>
-    ${hasRoster ? `
-      <div style="padding:16px 18px;border-top:1px solid var(--border)">
-        <button class="vote-submit-btn" id="vote-submit" ${submitting ? 'disabled' : ''}>${submitting ? 'Submitting…' : 'Submit Votes'}</button>
-        <div id="vote-error" style="display:none;color:#c0546e;font-size:11px;margin-top:8px"></div>
-      </div>` : ''}`;
-
-  panel.querySelectorAll<HTMLSelectElement>('.vote-select').forEach(sel => {
-    sel.value = votes[sel.dataset.cat!] ?? '';
-    sel.addEventListener('change', () => {
-      votes[sel.dataset.cat!] = sel.value;
-    });
-  });
-
-  document.getElementById('vote-submit')?.addEventListener('click', async () => {
-    const errorEl = document.getElementById('vote-error');
-    const picked = VOTE_CATS.filter(c => votes[c.key]);
-    if (picked.length === 0) return;
-
-    submitting = true;
-    renderVoting();
-    try {
-      for (const cat of picked) {
-        const slug = votes[cat.key];
-        const h = HOUSEWIVES.find(hw => hw.id === slug);
-        if (!h) continue;
-        await submitVote({ category: cat.key, points: cat.pts, housewifeSlug: slug, franchiseSlug: h.primaryFranchise });
-      }
-      Object.keys(votes).forEach(k => delete votes[k]);
-      if (myTeam) {
-        renderEpisodeLog();
-      }
-    } catch (err) {
-      if (errorEl) {
-        errorEl.style.display = 'block';
-        errorEl.textContent = err instanceof Error ? err.message : 'Something went wrong submitting your votes.';
-      }
-    } finally {
-      submitting = false;
-      renderVoting();
-    }
-  });
-}
-
 // ── League Creation ─────────────────────────────────────────────────────────
 
 let leagueMode: 'create' | 'join' | null = null;
@@ -302,7 +209,7 @@ function renderLeaguePanel() {
       ? standings.map((row, i) => `
           <div class="league-item">
             <div class="li-rank">${i + 1}</div>
-            <div class="li-name" ${row.teamId === myTeam!.teamId ? "style='font-style:italic'" : ''}>${row.name}</div>
+            <div class="li-name" ${row.teamId === myTeam!.teamId ? "style='font-style:italic'" : ''}>${escapeHtml(row.name)}</div>
             <div class="li-pts">${row.points} pts</div>
           </div>`).join('')
       : '<div class="league-item" style="opacity:.5"><div class="li-name">Waiting for scores…</div></div>';
@@ -310,7 +217,7 @@ function renderLeaguePanel() {
     panel.innerHTML = `
       <div class="league-active">
         <div class="la-eyebrow">Your League</div>
-        <div class="la-name">${myTeam.leagueName}</div>
+        <div class="la-name">${escapeHtml(myTeam.leagueName)}</div>
         <div style="font-size:10px;color:var(--muted);margin-top:4px">Invite code: <strong>${myTeam.leagueSlug}</strong> (max ${myTeam.maxTeams} teams)</div>
         <div class="la-standings-label">Standings</div>
         ${standingsHTML}
@@ -398,83 +305,6 @@ function renderLeaguePanel() {
   });
 }
 
-// ── Episode Log ────────────────────────────────────────────────────────────
-
-export async function renderEpisodeLog() {
-  const panel = document.getElementById('episode-log-panel');
-  if (!panel) return;
-
-  if (!getCurrentUser()) { panel.innerHTML = lockedPanel('see your episode log'); wireLockButtons(panel); return; }
-  if (!myTeam) {
-    panel.innerHTML = `
-      <div class="elog-empty">
-        <div class="elog-empty-icon">◇</div>
-        <div class="elog-empty-msg">No league yet</div>
-        <div class="elog-empty-sub">Set up a league and draft a roster to begin tracking fantasy points</div>
-      </div>`;
-    return;
-  }
-
-  panel.innerHTML = '<div class="elog-empty-sub">Loading…</div>';
-  const [leaderboardRows, history] = await Promise.all([
-    fetchSeasonLeaderboard(myTeam.teamId),
-    fetchEpisodeHistory(myTeam.teamId),
-  ]);
-
-  if (leaderboardRows.length === 0 && history.length === 0) {
-    panel.innerHTML = `
-      <div class="elog-empty">
-        <div class="elog-empty-icon">◇</div>
-        <div class="elog-empty-msg">No episodes logged yet</div>
-        <div class="elog-empty-sub">Submit your episode votes in the Command Center to begin tracking fantasy points</div>
-      </div>`;
-    return;
-  }
-
-  const leaderboard = leaderboardRows.map((row, i) => {
-    const h = HOUSEWIVES.find(hw => hw.id === row.slug);
-    if (!h) return '';
-    const tc = TIER_COLORS[h.tier];
-    const fc = getFranchiseColor(h.primaryFranchise);
-    return `
-      <div class="elog-ldr-row">
-        <div class="elr-rank">${i + 1}</div>
-        <div class="elr-avatar" style="border-color:${fc}">${getInitials(h.name)}</div>
-        <div class="elr-name">${h.name}</div>
-        <div class="elr-pts" style="color:${tc}">+${row.points} pts</div>
-      </div>`;
-  }).join('');
-
-  const sessionHistory = history.map(session => `
-      <div class="elog-session">
-        <div class="els-header">
-          <span class="els-ep">Episode ${session.episodeNumber}</span>
-        </div>
-        ${session.entries.map(entry => {
-          const h = HOUSEWIVES.find(hw => hw.id === entry.slug);
-          if (!h) return '';
-          const tc = TIER_COLORS[h.tier];
-          return `<div class="els-row"><span class="els-name">${h.name}</span><span style="color:${tc}">+${entry.points} pts</span></div>`;
-        }).join('')}
-      </div>`).join('');
-
-  panel.innerHTML = `
-    <div class="elog-layout">
-      <div class="elog-col">
-        <div class="elog-col-header">
-          <span class="elog-col-label">Season Leaderboard</span>
-        </div>
-        <div class="elog-leaderboard">${leaderboard || '<div style="padding:16px;color:var(--muted);font-size:11px">No roster players scored yet</div>'}</div>
-      </div>
-      <div class="elog-col">
-        <div class="elog-col-header">
-          <span class="elog-col-label">Episode History</span>
-        </div>
-        <div class="elog-sessions">${sessionHistory}</div>
-      </div>
-    </div>`;
-}
-
 // ── Tab Manager ─────────────────────────────────────────────────────────────
 
 function initTabs() {
@@ -494,7 +324,7 @@ function initTabs() {
       if (active) active.style.display = '';
 
       if (tab === 'trades') renderTrades();
-      if (tab === 'log') renderEpisodeLog();
+      if (tab === 'log') renderEpisodeLog(myTeam?.teamId ?? null, rosterSlugs);
       if (tab === 'command') refresh();
     });
   });
