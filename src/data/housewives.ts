@@ -63,7 +63,7 @@ export const HOUSEWIVES: Housewife[] = [
   {
     id: 'ramona-singer', name: 'Ramona Singer', slug: 'ramona-singer',
     franchises: ['rhony'], primaryFranchise: 'rhony',
-    status: 'current', debutYear: 2008, seasonsCount: 13,
+    status: 'legend', debutYear: 2008, lastSeasonYear: 2021, seasonsCount: 13,
     fantasyValue: 900, tier: 'legendary',
     tagline: 'Turtle Time',
     careerHighlights: ['Longest-running New York Housewife', 'Pinot Grigio incarnate', 'Iconic turtle time declaration', 'Renewal ceremon walk-out'],
@@ -71,7 +71,7 @@ export const HOUSEWIVES: Housewife[] = [
   {
     id: 'luann-de-lesseps', name: 'Luann de Lesseps', slug: 'luann-de-lesseps',
     franchises: ['rhony'], primaryFranchise: 'rhony',
-    status: 'current', debutYear: 2008, seasonsCount: 13,
+    status: 'legend', debutYear: 2008, lastSeasonYear: 2021, seasonsCount: 13,
     fantasyValue: 850, tier: 'legendary',
     tagline: 'Countess',
     careerHighlights: ['"Money Can\'t Buy You Class" — the song', 'Cabaret tour', 'The pool fall heard \'round the world', 'Count downgrade saga'],
@@ -79,7 +79,7 @@ export const HOUSEWIVES: Housewife[] = [
   {
     id: 'sonja-morgan', name: 'Sonja Morgan', slug: 'sonja-morgan',
     franchises: ['rhony'], primaryFranchise: 'rhony',
-    status: 'current', debutYear: 2010, seasonsCount: 12,
+    status: 'legend', debutYear: 2010, lastSeasonYear: 2021, seasonsCount: 12,
     fantasyValue: 750, tier: 'elite',
     tagline: 'The Socialite',
     careerHighlights: ['Toaster oven empire', 'Morgan letter debacle', 'Tipsy Girl lawsuit', 'Season 13 transformation arc'],
@@ -193,7 +193,7 @@ export const HOUSEWIVES: Housewife[] = [
   {
     id: 'margaret-josephs', name: 'Margaret Josephs', slug: 'margaret-josephs',
     franchises: ['rhonj'], primaryFranchise: 'rhonj',
-    status: 'current', debutYear: 2017, seasonsCount: 7,
+    status: 'former', debutYear: 2017, lastSeasonYear: 2024, seasonsCount: 7,
     fantasyValue: 650, tier: 'premium',
     tagline: 'The Pigtail Mogul',
     careerHighlights: ['Macbeth Collection founder', 'Joe Benigno affair revelation arc', 'Teresa feud legacy', 'Pigtails — a whole thing'],
@@ -578,7 +578,7 @@ export const HOUSEWIVES: Housewife[] = [
   {
     id: 'carole-radziwill', name: 'Carole Radziwill', slug: 'carole-radziwill',
     franchises: ['rhony'], primaryFranchise: 'rhony',
-    status: 'legend', debutYear: 2012, lastSeasonYear: 2018, seasonsCount: 6,
+    status: 'current', debutYear: 2012, seasonsCount: 7,
     fantasyValue: 650, tier: 'premium',
     tagline: 'What Remains',
     careerHighlights: ['Princess of Poland arc', 'Bethenny friendship and collapse — defining RHONY relationship arc', 'Emmy-winning ABC News career', '"What Remains" memoir author'],
@@ -618,7 +618,7 @@ export const HOUSEWIVES: Housewife[] = [
   {
     id: 'jenna-lyons', name: 'Jenna Lyons', slug: 'jenna-lyons',
     franchises: ['rhony'], primaryFranchise: 'rhony',
-    status: 'current', debutYear: 2023, seasonsCount: 2,
+    status: 'former', debutYear: 2023, lastSeasonYear: 2025, seasonsCount: 2,
     fantasyValue: 600, tier: 'premium',
     tagline: 'J.Crew Creative Director',
     careerHighlights: ['Former J.Crew President and Creative Director', 'Fashion icon on Housewives — rare legitimate credibility', 'Most culturally credentialed NY cast member in years'],
@@ -678,7 +678,7 @@ export const HOUSEWIVES: Housewife[] = [
   {
     id: 'jennifer-aydin', name: 'Jennifer Aydin', slug: 'jennifer-aydin',
     franchises: ['rhonj'], primaryFranchise: 'rhonj',
-    status: 'current', debutYear: 2018, seasonsCount: 7,
+    status: 'former', debutYear: 2018, lastSeasonYear: 2024, seasonsCount: 7,
     fantasyValue: 550, tier: 'premium',
     tagline: 'Turkish Delight',
     careerHighlights: ['Bill Aydin plastic surgeon marriage', 'Margaret Josephs turkey baster fight', 'Most extravagant lifestyle in NJ history', 'The party supplier'],
@@ -738,7 +738,7 @@ export const HOUSEWIVES: Housewife[] = [
   {
     id: 'robyn-dixon', name: 'Robyn Dixon', slug: 'robyn-dixon',
     franchises: ['rhop'], primaryFranchise: 'rhop',
-    status: 'current', debutYear: 2016, seasonsCount: 10,
+    status: 'friend_of', debutYear: 2016, seasonsCount: 9,
     fantasyValue: 550, tier: 'premium',
     tagline: 'Juan Dixon\'s Ex-Wife',
     careerHighlights: ['Juan Dixon reconciliation arc — multiple seasons', 'Gizelle Bryant ride-or-die alliance', 'Darby hat business', 'NBA adjacent legacy'],
@@ -754,15 +754,15 @@ export const HOUSEWIVES: Housewife[] = [
   {
     id: 'monique-samuels', name: 'Monique Samuels', slug: 'monique-samuels',
     franchises: ['rhop'], primaryFranchise: 'rhop',
-    status: 'former', debutYear: 2017, lastSeasonYear: 2021, seasonsCount: 4,
+    status: 'friend_of', debutYear: 2017, seasonsCount: 6,
     fantasyValue: 600, tier: 'premium',
     tagline: 'Not For Lazy Moms',
-    careerHighlights: ['Not for Lazy Moms podcast empire', 'Chris Samuels NFL marriage', 'Candiace physical altercation — RHOP\'s most-watched moment', 'Left show post-altercation — still debated'],
+    careerHighlights: ['Not for Lazy Moms podcast empire', 'Chris Samuels NFL marriage', 'Candiace physical altercation — RHOP\'s most-watched moment', 'Back as a friend after years away'],
   },
   {
     id: 'mia-thornton', name: 'Mia Thornton', slug: 'mia-thornton',
     franchises: ['rhop'], primaryFranchise: 'rhop',
-    status: 'current', debutYear: 2021, seasonsCount: 4,
+    status: 'former', debutYear: 2021, lastSeasonYear: 2025, seasonsCount: 4,
     fantasyValue: 500, tier: 'standard',
     tagline: 'The Joint Chiropractic',
     careerHighlights: ['Joint Chiropractic franchise co-owner', 'Gordon Thornton marriage challenges', 'Candiace confrontation season 7', 'Beauty background storyline'],
@@ -1078,7 +1078,7 @@ export const HOUSEWIVES: Housewife[] = [
   {
     id: 'danielle-cabral', name: 'Danielle Cabral', slug: 'danielle-cabral',
     franchises: ['rhonj'], primaryFranchise: 'rhonj',
-    status: 'current', debutYear: 2022, seasonsCount: 2,
+    status: 'former', debutYear: 2022, lastSeasonYear: 2024, seasonsCount: 2,
     fantasyValue: 460, tier: 'standard',
     tagline: 'Catbox Trash',
     careerHighlights: ['Entrepreneur background', 'Teresa Giudice alliance and complication', 'Season 13 debut — immediate drama', 'Catbox insult — NJ viral moment'],
@@ -1086,7 +1086,7 @@ export const HOUSEWIVES: Housewife[] = [
   {
     id: 'rachel-fuda', name: 'Rachel Fuda', slug: 'rachel-fuda',
     franchises: ['rhonj'], primaryFranchise: 'rhonj',
-    status: 'current', debutYear: 2022, seasonsCount: 2,
+    status: 'former', debutYear: 2022, lastSeasonYear: 2024, seasonsCount: 2,
     fantasyValue: 450, tier: 'standard',
     tagline: 'John Fuda\'s Wife',
     careerHighlights: ['John Fuda boxing/entertainment marriage', 'Teresa Giudice target in S13', 'Surprise fan favorite in newer cast'],
@@ -1198,10 +1198,10 @@ export const HOUSEWIVES: Housewife[] = [
   {
     id: 'mary-cosby', name: 'Mary Cosby', slug: 'mary-cosby',
     franchises: ['rhoslc'], primaryFranchise: 'rhoslc',
-    status: 'former', debutYear: 2020, lastSeasonYear: 2022, seasonsCount: 3,
+    status: 'current', debutYear: 2020, seasonsCount: 6,
     fantasyValue: 650, tier: 'premium',
     tagline: 'First Pentecostal Futurist',
-    careerHighlights: ['Married her step-grandfather — RHOSLC\'s most-discussed storyline on debut', 'Pentecostal church empire co-inherited', 'The restaurant that burned down', 'Fired by Bravo for racist comments — controversial exit'],
+    careerHighlights: ['Married her step-grandfather — RHOSLC\'s most-discussed storyline on debut', 'Pentecostal church empire co-inherited', 'The restaurant that burned down', 'Back as a full-time Housewife for Season 7'],
   },
   {
     id: 'jennie-nguyen', name: 'Jennie Nguyen', slug: 'jennie-nguyen',
@@ -1591,7 +1591,124 @@ export const HOUSEWIVES: Housewife[] = [
     tagline: 'Sydney Social Scene',
     careerHighlights: ['Sydney socialite and entrepreneur', 'Co-founding RHOSY cast member', 'Part of the one-season Sydney experiment that became cult TV'],
   },
+  // ── 2026 AND 2027 CASTS ───────────────────────────────────────────────────
+  // Names and seasons from Bravo's cast pages, checked Dec 24, 2026.
+  {
+    id: 'daisy-toye', name: 'Daisy Toye', slug: 'daisy-toye',
+    franchises: ['rhony'], primaryFranchise: 'rhony',
+    status: 'current', debutYear: 2026, seasonsCount: 1,
+    fantasyValue: 400, tier: 'standard',
+    tagline: 'Celebrity Makeup Artist',
+    careerHighlights: ['Joined the New York cast in Season 16', 'More than 20 years as a makeup artist to a famous homemaking name'],
+  },
+  {
+    id: 'erika-hammond', name: 'Erika Hammond', slug: 'erika-hammond',
+    franchises: ['rhony'], primaryFranchise: 'rhony',
+    status: 'current', debutYear: 2026, seasonsCount: 1,
+    fantasyValue: 400, tier: 'standard',
+    tagline: 'New York Newcomer',
+    careerHighlights: ['Joined the New York cast in Season 16'],
+  },
+  {
+    id: 'hailey-glassman', name: 'Hailey Glassman', slug: 'hailey-glassman',
+    franchises: ['rhony'], primaryFranchise: 'rhony',
+    status: 'current', debutYear: 2026, seasonsCount: 1,
+    fantasyValue: 400, tier: 'standard',
+    tagline: 'Back in the Headlines',
+    careerHighlights: ['Joined the New York cast in Season 16', 'Known to the tabloids long before Bravo'],
+  },
+  {
+    id: 'stacey-rusch', name: 'Stacey Rusch', slug: 'stacey-rusch',
+    franchises: ['rhop'], primaryFranchise: 'rhop',
+    status: 'current', debutYear: 2024, seasonsCount: 3,
+    fantasyValue: 450, tier: 'standard',
+    tagline: 'Potomac Housewife',
+    careerHighlights: ['Joined the Potomac cast in Season 9', 'Back full time for Season 11'],
+  },
+  {
+    id: 'tia-glover', name: 'Tia Glover', slug: 'tia-glover',
+    franchises: ['rhop'], primaryFranchise: 'rhop',
+    status: 'current', debutYear: 2025, seasonsCount: 2,
+    fantasyValue: 420, tier: 'standard',
+    tagline: 'Potomac Housewife',
+    careerHighlights: ['Joined the Potomac cast in Season 10', 'Back full time for Season 11'],
+  },
+  {
+    id: 'courtney-ajinca', name: 'Courtney Ajinça', slug: 'courtney-ajinca',
+    franchises: ['rhop'], primaryFranchise: 'rhop',
+    status: 'current', debutYear: 2026, seasonsCount: 1,
+    fantasyValue: 400, tier: 'standard',
+    tagline: 'Event Planner and Minister',
+    careerHighlights: ['Joined the Potomac cast in Season 11', 'Married to former NBA player Alexis Ajinça'],
+  },
+  {
+    id: 'britani-bateman', name: 'Britani Bateman', slug: 'britani-bateman',
+    franchises: ['rhoslc'], primaryFranchise: 'rhoslc',
+    status: 'friend_of', debutYear: 2024, seasonsCount: 3,
+    fantasyValue: 380, tier: 'developing',
+    tagline: 'Friend of the Housewives',
+    careerHighlights: ['Friend of the Salt Lake City cast since Season 5', 'Third season in a row'],
+  },
+  {
+    id: 'ashley-quai', name: 'Ashley Quai', slug: 'ashley-quai',
+    franchises: ['rhoslc'], primaryFranchise: 'rhoslc',
+    status: 'friend_of', debutYear: 2026, seasonsCount: 1,
+    fantasyValue: 380, tier: 'developing',
+    tagline: 'Entrepreneur and Motorcyclist',
+    careerHighlights: ['Joined as a friend in Season 7', 'Utah native and former makeup artist'],
+  },
+  {
+    id: 'malvina-blloshmi', name: 'Malvina Blloshmi', slug: 'malvina-blloshmi',
+    franchises: ['rhonj'], primaryFranchise: 'rhonj',
+    status: 'current', debutYear: 2027, seasonsCount: 1,
+    fantasyValue: 400, tier: 'standard',
+    tagline: 'Dirty Pelican Mixers',
+    careerHighlights: ['Joined the New Jersey cast in Season 15', 'Co-owns the cocktail mixer company Dirty Pelican'],
+  },
+  {
+    id: 'xio-cammarota', name: 'Xio Cammarota', slug: 'xio-cammarota',
+    franchises: ['rhonj'], primaryFranchise: 'rhonj',
+    status: 'current', debutYear: 2027, seasonsCount: 1,
+    fantasyValue: 400, tier: 'standard',
+    tagline: 'Marketing Founder',
+    careerHighlights: ['Joined the New Jersey cast in Season 15', 'Worked with her sister at Artist Makeup Academy'],
+  },
+  {
+    id: 'juliette-collazo', name: 'Juliette Collazo', slug: 'juliette-collazo',
+    franchises: ['rhonj'], primaryFranchise: 'rhonj',
+    status: 'current', debutYear: 2027, seasonsCount: 1,
+    fantasyValue: 400, tier: 'standard',
+    tagline: 'Artist Makeup Academy',
+    careerHighlights: ['Joined the New Jersey cast in Season 15', 'Owns the Artist Makeup Academy'],
+  },
+  {
+    id: 'deeba-patel', name: 'Deeba Patel', slug: 'deeba-patel',
+    franchises: ['rhonj'], primaryFranchise: 'rhonj',
+    status: 'current', debutYear: 2027, seasonsCount: 1,
+    fantasyValue: 400, tier: 'standard',
+    tagline: 'Choreographer Turned Entrepreneur',
+    careerHighlights: ['Joined the New Jersey cast in Season 15', 'Former Bollywood choreographer who runs a family business empire'],
+  },
+  {
+    id: 'natia-rufolo', name: 'Natia Rufolo', slug: 'natia-rufolo',
+    franchises: ['rhonj'], primaryFranchise: 'rhonj',
+    status: 'current', debutYear: 2027, seasonsCount: 1,
+    fantasyValue: 400, tier: 'standard',
+    tagline: 'Med Spa Owner',
+    careerHighlights: ['Joined the New Jersey cast in Season 15', 'Runs a group of med spas'],
+  },
+  {
+    id: 'vanessa-barrera', name: 'Vanessa Barrera', slug: 'vanessa-barrera',
+    franchises: ['rhonj'], primaryFranchise: 'rhonj',
+    status: 'friend_of', debutYear: 2027, seasonsCount: 1,
+    fantasyValue: 380, tier: 'developing',
+    tagline: 'PTA President',
+    careerHighlights: ['Joined as a friend in Season 15', 'Close friend of Deeba Patel'],
+  },
 ];
+
+/** On her show's cast now, full time or as a friend, so she can be voted for. */
+export const isOnCast = (h: Housewife) => h.status === 'current' || h.status === 'friend_of';
 
 export const TIER_COLORS: Record<PlayerTier, string> = {
   legendary: '#d4af37',

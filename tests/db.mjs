@@ -20,6 +20,11 @@ export async function createDb({ users = 9 } = {}) {
     ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON SEQUENCES TO anon, authenticated;
     ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT EXECUTE ON FUNCTIONS TO anon, authenticated;`);
   for (const file of readdirSync(MIGRATIONS).filter(f => f.endsWith('.sql')).sort()) {
+    // Columns the live table has that no migration here adds.
+    if (file.startsWith('20261224')) {
+      await db.exec(`ALTER TABLE housewives ADD COLUMN tier TEXT DEFAULT 'standard', ADD COLUMN status TEXT DEFAULT 'current',
+        ADD COLUMN tagline TEXT, ADD COLUMN seasons_on_show INTEGER DEFAULT 1, ADD COLUMN primary_franchise_slug TEXT`);
+    }
     await db.exec(readFileSync(new URL(file, MIGRATIONS), 'utf8'));
   }
   // The live project has row level security on for every table; the first migration doesn't.
